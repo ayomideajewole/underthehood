@@ -25,6 +25,9 @@ import nbs  # noqa: E402
 import oagf  # noqa: E402
 
 RAW = ROOT / "data" / "raw"
+# Small, static, openly licensed inputs (population, boundaries) are committed here;
+# everything in RAW is re-downloadable by fetch.py and kept out of git.
+REF = ROOT / "data" / "reference"
 CACHE = ROOT / "data" / "interim"
 OUT = ROOT / "web" / "public" / "data"
 OAGF_BASE = "https://oagf.gov.ng/wp-content/uploads/"
@@ -146,7 +149,7 @@ def build():
     # ---- Population (NPC projection via HDX COD-PS) ----------------------------
     pop = {}
     from common import state_id
-    with open(RAW / "pop" / "adm1_2022.csv") as fh:
+    with open(REF / "population_adm1_2022.csv") as fh:
         for row in csv.DictReader(fh):
             sid = state_id(row["ADM1_EN"].replace("Federal Capital Territory", "FCT"))
             if sid:
@@ -295,7 +298,7 @@ def build():
     (OUT / "meta.json").write_text(json.dumps(meta, indent=1))
     news_file = RAW / "news" / "news.json"
     (OUT / "news.json").write_text(news_file.read_text() if news_file.exists() else "[]")
-    geo.build(RAW / "geo", OUT, {sid: [l["name"] for l in json.loads((OUT / "lgas" / f"{sid}.json").read_text())["lgas"]] for sid, *_ in STATES})
+    geo.build(REF, OUT, {sid: [l["name"] for l in json.loads((OUT / "lgas" / f"{sid}.json").read_text())["lgas"]] for sid, *_ in STATES})
     print(f"months={len(months)} states={len(states_out)} lgas={len(lga_index)} qa_flags={len(qa)}")
 
 

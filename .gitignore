@@ -1,0 +1,17 @@
+# Downloaded source documents (~200MB and growing). CI keeps them in the Actions cache;
+# anyone can re-download them with pipeline/fetch.py.
+data/raw/
+
+# Parsed results (data/interim/) and site datasets (web/public/data/) ARE committed:
+# they are small, and they are the published record of what each document said.
+
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+web/node_modules/
+web/.next/
+web/out/
+web/next-env.d.ts
+web/*.tsbuildinfo

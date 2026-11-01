@@ -1,0 +1,303 @@
+"""Build the public datasets in web/public/data/ from the raw source documents.
+
+    python pipeline/build.py            # parse (cached) + write datasets
+
+Every figure in the output carries the document it came from, so the site can link
+straight back to the official PDF/XLSX.
+"""
+import csv
+import glob
+import hashlib
+import json
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "pipeline"))
+sys.path.insert(0, str(ROOT / "pipeline" / "sources"))
+
+from common import STATES, slug  # noqa: E402
+import dmo  # noqa: E402
+import geo  # noqa: E402
+import nbs  # noqa: E402
+import oagf  # noqa: E402
+
+RAW = ROOT / "data" / "raw"
+CACHE = ROOT / "data" / "interim"
+OUT = ROOT / "web" / "public" / "data"
+OAGF_BASE = "https://oagf.gov.ng/wp-content/uploads/"
+
+
+def cached(kind, path, fn):
+    """Parse a source document once; re-parse only if its content changed. Keyed on a
+    content hash (not mtime) so the cache stays valid when CI restores files elsewhere."""
+    p = Path(path)
+    key = CACHE / kind / (p.name + ".json")
+    stamp = hashlib.sha256(p.read_bytes()).hexdigest()
+    if key.exists():
+        d = json.loads(key.read_text())
+        if d.get("_stamp") == stamp:
+            return d["data"]
+    data = fn(str(p))
+    key.parent.mkdir(parents=True, exist_ok=True)
+    key.write_text(json.dumps({"_stamp": stamp, "data": data}))
+    return data
+
+
+def oagf_urls():
+    media = RAW / "oagf" / "media.json"
+    if not media.exists():
+        return {}
+    return {Path(m["source_url"]).name: m["source_url"] for m in json.loads(media.read_text())}
+
+
+def load_faac():
+    urls = oagf_urls()
+    by_month = {}
+    for f in sorted(glob.glob(str(RAW / "oagf" / "Disbursement-*.pdf"))):
+        r = cached("oagf", f, oagf.parse_pdf)
+        if not r["shared_month"]:
+            continue
+        r["url"] = urls.get(Path(f).name)
+        # Re-uploads (…-1.pdf, …-2.pdf) supersede the original for the same month.
+        prev = by_month.get(r["shared_month"])
+        if prev is None or Path(f).stem > Path(prev["file"]).stem:
+            by_month[r["shared_month"]] = r
+    return [by_month[m] for m in sorted(by_month)]
+
+
+_EXTRA = re.compile(r"infrastructure development fund|intervention for state security|refund to 36 states", re.I)
+
+
+def _key(name):
+    return re.sub(r"[^a-z]", "", name.lower())
+
+
+def match_councils(canon, names):
+    """For each council name in a month's report, the index of the canonical council it is.
+    Exact (normalised) name first, then fuzzy, then same position (lists are alphabetical)."""
+    import difflib
+    keys = [_key(c) for c in canon]
+    free = set(range(len(canon)))
+    out = [None] * len(names)
+    for i, n in enumerate(names):
+        k = _key(n)
+        if k in keys and keys.index(k) in free:
+            out[i] = keys.index(k)
+            free.discard(out[i])
+    for i, n in enumerate(names):
+        if out[i] is None:
+            cand = difflib.get_close_matches(_key(n), [keys[j] for j in free], n=1, cutoff=0.75)
+            if cand:
+                out[i] = next(j for j in free if keys[j] == cand[0])
+                free.discard(out[i])
+    for i in range(len(names)):
+        if out[i] is None and i in free and len(names) == len(canon):
+            out[i] = i
+            free.discard(i)
+    return out
+
+
+def national_faac(months):
+    rows = []
+    for r in months:
+        s = r["summary"]
+        get = lambda pat: next((v for k, v in s.items() if re.search(pat, k, re.I)), None)  # noqa: E731
+        rows.append({
+            "month": r["shared_month"], "revenue_month": r["revenue_month"],
+            "fgn": get(r"^FGN \(see"), "states": get(r"^State \(see"), "lgcs": get(r"^LGCs \(see"),
+            "derivation": sum(v for k, v in s.items() if k.lower().startswith("13% derivation")),
+            "extra_to_states": [{"label": k, "amount": v} for k, v in s.items() if _EXTRA.search(k)],
+            "source": r["url"], "file": r["file"],
+        })
+    return rows
+
+
+def build():
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "lgas").mkdir(exist_ok=True)
+    months = load_faac()
+    qa = []
+
+    # ---- Debt ---------------------------------------------------------------
+    dom, ext, tot = {}, {}, {}
+    for f in sorted(glob.glob(str(RAW / "dmo" / "*.pdf"))):
+        name = Path(f).name
+        if "total-public-debt" in name:
+            r = cached("dmo", f, dmo.parse_total)
+            tot[r["as_at"]] = {**r, "file": name}
+        elif "external" in name:
+            r = cached("dmo", f, dmo.parse_external)
+            ext[r["as_at"]] = {**r, "file": name}
+        elif "domestic" in name:
+            r = cached("dmo", f, dmo.parse_domestic)
+            dom[r["as_at"]] = {**r, "file": name}
+    dmo_url = lambda fn: "https://www.dmo.gov.ng/" + fn[:-4] + "/file"  # noqa: E731
+
+    # ---- IGR ----------------------------------------------------------------
+    igr_files = sorted(glob.glob(str(RAW / "nbs" / "igr*" / "IGR_DATA_*.xlsx")))
+    igr_file = igr_files[-1]
+    igr = cached("nbs", igr_file, nbs.parse_xlsx)
+    igr = {int(y): v for y, v in igr.items()}
+    igr_years = sorted(igr)
+
+    # ---- Population (NPC projection via HDX COD-PS) ----------------------------
+    pop = {}
+    from common import state_id
+    with open(RAW / "pop" / "adm1_2022.csv") as fh:
+        for row in csv.DictReader(fh):
+            sid = state_id(row["ADM1_EN"].replace("Federal Capital Territory", "FCT"))
+            if sid:
+                pop[sid] = int(row["T_TL"])
+
+    latest_dom = max(dom)
+    latest_ext = max(ext)
+    fx_ext = tot.get(latest_ext, {}).get("usd_ngn")
+
+    # ---- Per-state ----------------------------------------------------------------
+    year_of = lambda m: int(m[:4])  # noqa: E731
+    last12 = [r["shared_month"] for r in months][-12:]
+    states_out = []
+    lga_index = []
+    for sid, name, n_lga, zone in STATES:
+        faac = []
+        lga_monthly = []
+        # Canonical council list: per position, the most common valid spelling across reports
+        # (a merged PDF cell can turn one month's name into a block of numbers).
+        lists = [[x["name"] for x in r["lgas"] if x["state"] == sid] for r in months]
+        lists = [l for l in lists if len(l) == n_lga]
+        canon = []
+        for i in range(n_lga):
+            names_i = [l[i] for l in lists if re.search(r"[A-Za-z]{3}", l[i]) and not re.search(r"\d", l[i])]
+            canon.append(max(set(names_i), key=lambda n: (names_i.count(n), n)) if names_i else lists[-1][i])
+        lgas = [{"id": slug(n), "name": n.title(), "monthly": []} for n in canon]
+        for r in months:
+            st = r["states"].get(sid)
+            if st:
+                faac.append({"m": r["shared_month"], **{k: st.get(k) for k in (
+                    "statutory", "derivation", "external_debt", "ispo", "other_deductions",
+                    "vat_gross", "total_gross", "total_net")}})
+            if sid in r["lga_summary"]:
+                lga_monthly.append({"m": r["shared_month"], "net": r["lga_summary"][sid]})
+            councils = [x for x in r["lgas"] if x["state"] == sid]
+            detail_ok = not any(mm[0] == sid for mm in r["qa"]["lga_mismatches"])
+            for pos, j in enumerate(match_councils(canon, [x["name"] for x in councils])):
+                if j is not None:
+                    lgas[j]["monthly"].append({"m": r["shared_month"], "net": councils[pos]["net"], "ok": detail_ok})
+
+        def total(series, key, pred):
+            vals = [x[key] for x in series if pred(x["m"]) and x.get(key) is not None]
+            return sum(vals) if vals else None
+
+        dom_series = [{"as_at": k, "naira": v["naira"].get(sid), "source": dmo_url(v["file"])}
+                      for k, v in sorted(dom.items()) if v["naira"].get(sid) is not None]
+        ext_series = [{"as_at": k, "usd": v["usd"].get(sid),
+                       "naira": (v["usd"][sid] * tot[k]["usd_ngn"]) if k in tot and tot[k]["usd_ngn"] and sid in v["usd"] else None,
+                       "usd_ngn": tot.get(k, {}).get("usd_ngn"), "source": dmo_url(v["file"])}
+                      for k, v in sorted(ext.items()) if v["usd"].get(sid) is not None]
+
+        y = igr_years[-1]
+        igr_y = (igr.get(y, {}).get(sid) or {}).get("total")
+        faac_y = total(faac, "total_gross", lambda m: year_of(m) == y)
+        lga_y = total(lga_monthly, "net", lambda m: year_of(m) == y)
+        dom_latest = dom[latest_dom]["naira"].get(sid)
+        ext_latest_usd = ext[latest_ext]["usd"].get(sid)
+        ext_latest = ext_latest_usd * fx_ext if ext_latest_usd is not None and fx_ext else None
+        debt_total = (dom_latest or 0) + (ext_latest or 0) if (dom_latest is not None or ext_latest is not None) else None
+        p = pop.get(sid)
+        metrics = {
+            "year": y,
+            "faac_year": faac_y, "igr_year": igr_y,
+            "faac_dependency": faac_y / (faac_y + igr_y) if faac_y and igr_y else None,
+            "lga_faac_year": lga_y,
+            "faac_12m": total(faac, "total_gross", lambda m: m in last12),
+            "faac_net_12m": total(faac, "total_net", lambda m: m in last12),
+            "debt_deductions_12m": total(faac, "external_debt", lambda m: m in last12),
+            "lga_faac_12m": total(lga_monthly, "net", lambda m: m in last12),
+            "debt_domestic": dom_latest, "debt_external": ext_latest, "debt_external_usd": ext_latest_usd,
+            "debt_total": debt_total,
+            "debt_to_revenue": debt_total / (faac_y + igr_y) if debt_total and faac_y and igr_y else None,
+            "population": p,
+            "faac_per_capita_12m": (total(faac, "total_gross", lambda m: m in last12) or 0) / p if p and faac else None,
+            "igr_per_capita": igr_y / p if p and igr_y else None,
+            "debt_per_capita": debt_total / p if p and debt_total else None,
+        }
+        states_out.append({
+            "id": sid, "name": name, "zone": zone, "lga_count": n_lga, "population": p,
+            "metrics": metrics,
+            "faac": faac, "lga_faac": lga_monthly,
+            "igr": [{"year": yy, **(igr[yy].get(sid) or {})} for yy in igr_years if igr[yy].get(sid)],
+            "debt": {"domestic": dom_series, "external": ext_series},
+        })
+        for l in lgas:
+            l["total_12m"] = sum(x["net"] for x in l["monthly"] if x["m"] in last12)
+            l["months_reported"] = len(l["monthly"])
+        lgas.sort(key=lambda l: l["name"])
+        (OUT / "lgas" / f"{sid}.json").write_text(json.dumps({"state": sid, "lgas": lgas}))
+        lga_index.extend({"state": sid, "id": l["id"], "name": l["name"], "total_12m": l["total_12m"]} for l in lgas)
+
+    # ---- QA flags surfaced in the UI ---------------------------------------
+    for r in months:
+        for sid, got, expected in r["qa"]["lga_mismatches"]:
+            qa.append({
+                "kind": "source_inconsistency", "month": r["shared_month"], "state": sid,
+                "message": (f"OAGF's council-level rows for this state sum to ₦{got/1e9:,.2f}bn, "
+                            f"but the same document's state summary shows ₦{expected/1e9:,.2f}bn."),
+                "source": r["url"],
+            })
+
+    # ---- National -----------------------------------------------------------
+    nat_faac = national_faac(months)
+    debt_q = [{"as_at": k, "total": v["total_naira"], "fgn_domestic": v["fgn_domestic_naira"],
+               "states_domestic": v["states_domestic_naira"], "external": v["external_naira"],
+               "usd_ngn": v["usd_ngn"], "source": dmo_url(v["file"])}
+              for k, v in sorted(tot.items()) if k and k >= "2023-06-30"]
+    for d in debt_q:
+        if d["as_at"] in ext and d["usd_ngn"]:
+            d["states_external"] = sum(ext[d["as_at"]]["usd"].values()) * d["usd_ngn"]
+    national = {
+        "faac_monthly": nat_faac,
+        "debt_quarterly": debt_q,
+        "igr_yearly": [{"year": yy, "total": sum((v.get("total") or 0) for v in igr[yy].values())} for yy in igr_years],
+        "population": sum(pop.values()),
+        "last12": last12,
+    }
+
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    meta = {
+        "generated_at": now,
+        "coverage": {
+            "faac": {"from": months[0]["shared_month"], "to": months[-1]["shared_month"], "months": len(months)},
+            "debt_domestic_latest": latest_dom, "debt_external_latest": latest_ext, "fx_usd_ngn": fx_ext,
+            "igr_years": igr_years,
+        },
+        "sources": [
+            {"id": "oagf", "name": "Office of the Accountant-General of the Federation — monthly FAAC disbursement reports",
+             "url": "https://oagf.gov.ng/publications/faac-report/", "covers": "Federation Account allocations to FG, 36 states, 774 LGCs; deductions at source"},
+            {"id": "dmo", "name": "Debt Management Office — sub-national and total public debt",
+             "url": "https://www.dmo.gov.ng/debt-profile/sub-national-debts", "covers": "Domestic (quarterly) and external (half-yearly, USD) debt per state; CBN rate used"},
+            {"id": "nbs", "name": "National Bureau of Statistics — state Internally Generated Revenue",
+             "url": "https://microdata.nigerianstat.gov.ng/index.php/catalog/170", "covers": "IGR per state by tax type, 2019 onward"},
+            {"id": "npc", "name": "NPC population projections (2022) via OCHA HDX COD-PS",
+             "url": "https://data.humdata.org/dataset/cod-ps-nga", "covers": "State population for per-capita figures"},
+            {"id": "grid3", "name": "GRID3 boundaries via geoBoundaries (CC BY 4.0)",
+             "url": "https://www.geoboundaries.org/", "covers": "State and LGA boundaries for maps"},
+        ],
+        "qa": qa,
+        "igr_source_file": Path(igr_file).name,
+    }
+
+    (OUT / "states.json").write_text(json.dumps(states_out))
+    (OUT / "national.json").write_text(json.dumps(national))
+    (OUT / "lga_index.json").write_text(json.dumps(lga_index))
+    (OUT / "meta.json").write_text(json.dumps(meta, indent=1))
+    news_file = RAW / "news" / "news.json"
+    (OUT / "news.json").write_text(news_file.read_text() if news_file.exists() else "[]")
+    geo.build(RAW / "geo", OUT, {sid: [l["name"] for l in json.loads((OUT / "lgas" / f"{sid}.json").read_text())["lgas"]] for sid, *_ in STATES})
+    print(f"months={len(months)} states={len(states_out)} lgas={len(lga_index)} qa_flags={len(qa)}")
+
+
+if __name__ == "__main__":
+    build()

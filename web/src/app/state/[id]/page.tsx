@@ -5,6 +5,8 @@ import SeriesChart from "@/components/SeriesChart";
 import LgaSection from "@/components/LgaSection";
 import NewsList from "@/components/NewsList";
 import ShareBox from "@/components/ShareBox";
+import Sparkline from "@/components/Sparkline";
+import Tabs from "@/components/Tabs";
 import { getLgas, getMeta, getNational, getState, getStates, newsFor } from "@/lib/data";
 import { date, month, naira, num, pct, quarter, usd } from "@/lib/format";
 
@@ -20,6 +22,13 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     title: `${s.name} — allocations, revenue & debt`,
     description: `${s.name} received ${naira(m.faac_12m)} from FAAC in 12 months; its councils got ${naira(m.lga_faac_12m)}. Debt: ${naira(m.debt_total)}.`,
   };
+}
+
+function popRange(r: { npc_2022: number | null; worldpop_2025: number | null }) {
+  const f = (v: number) => `${(v / 1e6).toFixed(1)}m`;
+  if (!r.npc_2022) return "";
+  const alt = r.worldpop_2025 ? ` · ${f(r.worldpop_2025)} (WorldPop 2025 estimate)` : "";
+  return `${f(r.npc_2022)} residents (NPC 2022 projection)${alt} — no census since 2006`;
 }
 
 const TAX_LABEL: Record<string, string> = {
@@ -55,168 +64,204 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
   const topLga = [...lgas].sort((a, b) => b.total_12m - a.total_12m)[0];
   const lowLga = [...lgas].sort((a, b) => a.total_12m - b.total_12m)[0];
   const isFct = id === "fct";
+  const share = (v: number | null) => (v !== null && m.faac_12m ? v / m.faac_12m : null);
+  const news = newsFor(id, undefined, 15);
+
+  const last12 = s.faac.filter((r) => nat.last12.includes(r.m));
+  const councils = isFct ? "area councils" : "LGs";
+
+  const moneyIn = !isFct ? (
+    <>
+      <p className="summary-line">
+        {pct(share(m.vat_12m))} of the state’s gross allocation was VAT ({naira(m.vat_12m)}), {pct(share(m.statutory_12m))} came through the general
+        sharing formula{m.derivation_12m ? ` and ${pct(share(m.derivation_12m))} was 13% oil derivation` : ""}. {naira(m.debt_deductions_12m)} was deducted at
+        source for debt service.
+        {m.vat_avg_old_law && m.vat_avg_new_law
+          ? ` Under the 2026 tax law its monthly VAT averages ${naira(m.vat_avg_new_law)}, ${m.vat_avg_new_law >= m.vat_avg_old_law ? "up" : "down"} ${pct(Math.abs(m.vat_avg_new_law / m.vat_avg_old_law - 1))} on 2025.`
+          : ""}
+      </p>
+      <div className="grid grid-2">
+        <SeriesChart
+          title={`${s.name} monthly gross FAAC by component`}
+          labels={faac.map((r) => month(r.m, true))}
+          series={[
+            { key: "stat", label: "Statutory", color: "var(--series-1)", values: faac.map((r) => r.statutory) },
+            { key: "der", label: "13% derivation", color: "var(--series-2)", values: faac.map((r) => r.derivation) },
+            { key: "vat", label: "VAT", color: "var(--series-3)", values: faac.map((r) => r.vat_gross) },
+            { key: "oth", label: "Other", color: "var(--series-4)", values: faac.map((r) => r.other) },
+          ]}
+          format="naira1"
+          height={210}
+          note="What it’s made of (gross). Source: OAGF Table III."
+        />
+        <SeriesChart
+          title={`${s.name} monthly FAAC: received vs deducted`}
+          labels={faac.map((r) => month(r.m, true))}
+          series={[
+            { key: "net", label: "Received (net)", color: "var(--series-2)", values: faac.map((r) => r.total_net) },
+            { key: "ded", label: "Deducted at source", color: "var(--series-muted)", values: faac.map((r) => (r.total_gross ?? 0) - (r.total_net ?? 0)) },
+          ]}
+          format="naira1"
+          height={210}
+          note={`What actually arrived. Latest: ${month(lastFaac.m)}.`}
+        />
+      </div>
+    </>
+  ) : (
+    <p className="muted">The FCT is funded through the federal government’s share, so it has no state-government FAAC line. Its area councils are under “Councils”.</p>
+  );
+
+  const councilsTab = (
+    <>
+      <p className="summary-line">
+        {topLga && lowLga ? `${topLga.name} received the most (${naira(topLga.total_12m)}) and ${lowLga.name} the least (${naira(lowLga.total_12m)}) over 12 months. ` : ""}
+        Search or click a council for its monthly record.
+      </p>
+      <LgaSection state={id} rows={lgas.map((l) => ({ id: l.id, name: l.name, total_12m: l.total_12m }))} />
+      <div style={{ marginTop: 12 }}>
+        <SeriesChart
+          title={`All ${s.name} councils: monthly net FAAC`}
+          labels={lgMonthly.map((r) => month(r.m, true))}
+          series={[{ key: "lg", label: "All councils", color: "var(--series-3)", values: lgMonthly.map((r) => r.net) }]}
+          format="naira1"
+          height={180}
+          note="All councils combined, from OAGF’s LGC summary table."
+        />
+      </div>
+    </>
+  );
+
+  const revenueTab = (
+    <div className="grid grid-2" style={{ alignItems: "start" }}>
+      <SeriesChart
+        title={`${s.name} internally generated revenue by year`}
+        labels={s.igr.map((r) => String(r.year))}
+        series={[{ key: "igr", label: "IGR", color: "var(--series-1)", values: s.igr.map((r) => r.total ?? null) }]}
+        format="naira0"
+        height={200}
+        note={<>Source: <a href="https://microdata.nigerianstat.gov.ng/index.php/catalog/170">NBS</a> / Joint Revenue Board.</>}
+      />
+      <div>
+        <h3>Where IGR came from, {igrLatest?.year}</h3>
+        {taxMix.map((t) => (
+          <div className="bar-row" key={t.k}>
+            <span>{t.label}</span>
+            <div className="track"><div className="fill" style={{ width: `${(t.v / taxMix[0].v) * 100}%` }} /></div>
+            <span className="v">{naira(t.v)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  const debtTab = (
+    <div className="grid grid-2" style={{ alignItems: "start" }}>
+      <SeriesChart
+        kind="line"
+        title={`${s.name} domestic debt by quarter`}
+        labels={domestic.map((r) => quarter(r.as_at))}
+        series={[{ key: "dom", label: "Domestic debt", color: "var(--series-1)", values: domestic.map((r) => r.naira) }]}
+        format="naira0"
+        height={200}
+        note={<>Source: <a href={domestic[domestic.length - 1]?.source}>DMO</a>, quarterly.</>}
+      />
+      <div>
+        <table className="data">
+          <thead><tr><th>External debt</th><th className="n">USD</th><th className="n">Naira at CBN rate</th></tr></thead>
+          <tbody>
+            {ext.slice(-4).map((r) => (
+              <tr key={r.as_at}><td><a href={r.source}>{date(r.as_at)}</a></td><td className="n">{usd(r.usd)}</td><td className="n">{naira(r.naira)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="small muted" style={{ marginTop: 6 }}>Mostly World Bank, AfDB and other multilateral loans. A weaker naira raises the naira cost even without new borrowing.</p>
+      </div>
+    </div>
+  );
 
   return (
     <>
       <div className="breadcrumb"><Link href="/states/">States</Link> / {s.zone}</div>
-      <h1>{s.name}{isFct ? "" : " State"}</h1>
-      <p className="lede">
-        {s.lga_count} {isFct ? "area councils" : "local governments"} · {m.population ? `${(m.population / 1e6).toFixed(1)}m residents (NPC 2022 projection)` : ""}
+      <h1 style={{ marginBottom: 2 }}>{s.name}{isFct ? "" : " State"}</h1>
+      <div className="small muted">
+        {s.lga_count} {isFct ? "area councils" : "local governments"} · {popRange(s.population_range)}
+        {id === "lagos" && (
+          <details className="note" style={{ display: "inline-block", marginLeft: 6 }}>
+            <summary>Why not 20m+?</summary>
+            The Lagos State Government’s own estimates are higher (17.5m in its 2006 parallel count, 20m+ in recent statements), and “Greater Lagos”
+            spills into Ogun State. Per-resident figures use the NPC projection.
+          </details>
+        )}
+      </div>
+      <p className="summary-line" style={{ marginTop: 10 }}>
+        {!isFct && <>Got <strong>{naira(m.faac_12m)}</strong> from FAAC in 12 months{m.vat_12m && m.faac_12m ? ` (${pct(m.vat_12m / m.faac_12m)} of it VAT)` : ""}. </>}
+        Its {s.lga_count} {councils} got <strong>{naira(m.lga_faac_12m)}</strong>. It raised <strong>{naira(m.igr_year)}</strong> itself in {m.year} and owes{" "}
+        <strong>{naira(m.debt_total)}</strong>.
       </p>
 
-      <section className="section grid grid-4">
+      <div className="kpis">
         {!isFct && (
-          <div className="card stat">
-            <div className="label">FAAC to the state government · 12 months</div>
-            <div className="value">{naira(m.faac_12m)}</div>
-            <div className="note">#{rank("faac_12m")} of 36 · {naira(m.faac_per_capita_12m, 0)} per resident · {naira(m.faac_net_12m)} after deductions</div>
+          <div className="kpi">
+            <span className="label">FAAC to state · 12m</span>
+            <div className="row"><span className="value">{naira(m.faac_12m)}</span><Sparkline values={last12.map((r) => r.total_gross)} color="var(--series-2)" label="Monthly FAAC trend" /></div>
+            <span className="note">#{rank("faac_12m")} of 36 · {naira(m.faac_per_capita_12m, 0)}/resident</span>
           </div>
         )}
-        <div className="card stat">
-          <div className="label">FAAC to its {s.lga_count} {isFct ? "area councils" : "LGs"} · 12 months</div>
-          <div className="value">{naira(m.lga_faac_12m)}</div>
-          <div className="note">Average {naira((m.lga_faac_12m ?? 0) / s.lga_count)} per council</div>
+        <div className="kpi">
+          <span className="label">To its {s.lga_count} {councils} · 12m</span>
+          <div className="row"><span className="value">{naira(m.lga_faac_12m)}</span><Sparkline values={s.lga_faac.filter((r) => nat.last12.includes(r.m)).map((r) => r.net)} color="var(--series-3)" label="Monthly council allocation trend" /></div>
+          <span className="note">≈ {naira((m.lga_faac_12m ?? 0) / s.lga_count)} per council</span>
         </div>
-        <div className="card stat">
-          <div className="label">Own revenue (IGR) · {m.year}</div>
-          <div className="value">{naira(m.igr_year)}</div>
-          <div className="note">
-            #{rank("igr_year")} of 37{igrPrev?.total && igrLatest?.total ? ` · ${igrLatest.total >= igrPrev.total ? "+" : ""}${pct(igrLatest.total / igrPrev.total - 1)} vs ${igrPrev.year}` : ""}
-            {m.faac_dependency !== null ? ` · ${pct(m.faac_dependency)} of revenue from FAAC` : ""}
-          </div>
+        <div className="kpi">
+          <span className="label">Own revenue · {m.year}</span>
+          <div className="row"><span className="value">{naira(m.igr_year)}</span><Sparkline values={s.igr.map((r) => r.total ?? null)} color="var(--series-1)" label="IGR by year" /></div>
+          <span className="note">#{rank("igr_year")} of 37 · {naira(m.igr_per_capita, 0)}/resident{m.faac_dependency !== null ? ` · ${pct(m.faac_dependency)} FAAC-dependent` : ""}</span>
         </div>
-        <div className="card stat">
-          <div className="label">Total debt · {quarter(s.debt.domestic[s.debt.domestic.length - 1]?.as_at ?? "")}</div>
-          <div className="value">{naira(m.debt_total)}</div>
-          <div className="note">
-            {naira(m.debt_domestic)} domestic + {usd(m.debt_external_usd)} external · {naira(m.debt_per_capita, 0)} per resident
-          </div>
+        <div className="kpi">
+          <span className="label">Debt · {quarter(s.debt.domestic[s.debt.domestic.length - 1]?.as_at ?? "")}</span>
+          <div className="row"><span className="value">{naira(m.debt_total)}</span><Sparkline values={domestic.map((r) => r.naira)} color="var(--series-1)" label="Domestic debt by quarter" /></div>
+          <span className="note">{naira(m.debt_per_capita, 0)}/resident · {usd(m.debt_external_usd)} external</span>
         </div>
-      </section>
+      </div>
 
-      {!isFct && (
-        <section className="section card">
-          <h2>What reached the state government each month</h2>
-          <p className="muted small">
-            Gross allocation split into what was actually paid and what was deducted at source (external-debt service, contractual
-            obligations and other deductions). {m.debt_deductions_12m ? `${naira(m.debt_deductions_12m)} went straight to debt service over the last 12 months.` : ""}
-          </p>
-          <SeriesChart
-            title={`${s.name} monthly FAAC: received vs deducted`}
-            labels={faac.map((r) => month(r.m, true))}
-            series={[
-              { key: "net", label: "Received (net)", color: "var(--series-2)", values: faac.map((r) => r.total_net) },
-              { key: "ded", label: "Deducted at source", color: "var(--series-muted)", values: faac.map((r) => (r.total_gross ?? 0) - (r.total_net ?? 0)) },
-            ]}
-            format="naira1"
-            note={<>Latest: {month(lastFaac.m)}. Source: OAGF Table III.</>}
-          />
-        </section>
-      )}
-
-      <section className="section card">
-        <h2>{isFct ? "Area councils" : "Local governments"}: who got what</h2>
-        <p className="muted small">
-          Net FAAC allocation to each council over the last 12 months ({month(nat.last12[0])}–{month(nat.last12[nat.last12.length - 1])}).
-          {topLga && lowLga ? ` ${topLga.name} received the most (${naira(topLga.total_12m)}); ${lowLga.name} the least (${naira(lowLga.total_12m)}).` : ""}
-          {" "}Click a council for its monthly record.
-        </p>
-        <LgaSection state={id} rows={lgas.map((l) => ({ id: l.id, name: l.name, total_12m: l.total_12m }))} />
-        <div style={{ marginTop: 20 }}>
-          <SeriesChart
-            title={`All ${s.name} councils: monthly net FAAC`}
-            labels={lgMonthly.map((r) => month(r.m, true))}
-            series={[{ key: "lg", label: "All councils", color: "var(--series-3)", values: lgMonthly.map((r) => r.net) }]}
-            format="naira1"
-            height={200}
-            note="All councils combined, from OAGF’s LGC summary table."
-          />
+      <section className="section grid grid-2" style={{ alignItems: "start" }}>
+        <div className="card" style={{ padding: 10 }}>
+          <div className="small muted" style={{ marginBottom: 4 }}>Click a council on the map · 12-month allocation</div>
+          <LgaSection state={id} mapOnly rows={lgas.map((l) => ({ id: l.id, name: l.name, total_12m: l.total_12m }))} />
         </div>
-      </section>
-
-      <section className="section grid grid-2">
-        <div className="card">
-          <h2>Money the state raised itself</h2>
-          <SeriesChart
-            title={`${s.name} internally generated revenue by year`}
-            labels={s.igr.map((r) => String(r.year))}
-            series={[{ key: "igr", label: "IGR", color: "var(--series-1)", values: s.igr.map((r) => r.total ?? null) }]}
-            format="naira0"
-            height={200}
-            note={<>Source: <a href="https://microdata.nigerianstat.gov.ng/index.php/catalog/170">NBS</a> / Joint Revenue Board.</>}
-          />
-          {taxMix.length > 0 && (
-            <>
-              <h3 style={{ marginTop: 16 }}>Where IGR came from, {igrLatest.year}</h3>
-              {taxMix.map((t) => (
-                <div className="bar-row" key={t.k}>
-                  <span>{t.label}</span>
-                  <div className="track"><div className="fill" style={{ width: `${(t.v / taxMix[0].v) * 100}%` }} /></div>
-                  <span className="v">{naira(t.v)}</span>
-                </div>
-              ))}
-            </>
-          )}
-        </div>
-        <div className="card">
-          <h2>What the state owes</h2>
-          <SeriesChart
-            kind="line"
-            title={`${s.name} domestic debt by quarter`}
-            labels={domestic.map((r) => quarter(r.as_at))}
-            series={[{ key: "dom", label: "Domestic debt", color: "var(--series-1)", values: domestic.map((r) => r.naira) }]}
-            format="naira0"
-            height={200}
-            note={<>Source: <a href={domestic[domestic.length - 1]?.source}>DMO</a>, quarterly.</>}
-          />
-          <table className="data" style={{ marginTop: 12 }}>
-            <thead><tr><th>External debt</th><th className="n">USD</th><th className="n">Naira at CBN rate</th></tr></thead>
-            <tbody>
-              {ext.slice(-4).map((r) => (
-                <tr key={r.as_at}>
-                  <td><a href={r.source}>{date(r.as_at)}</a></td>
-                  <td className="n">{usd(r.usd)}</td>
-                  <td className="n">{naira(r.naira)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="small muted" style={{ marginTop: 8 }}>
-            External loans are mostly World Bank, AfDB and other multilateral facilities. A weaker naira raises the naira cost even when no new loan is taken.
-          </p>
-        </div>
-      </section>
-
-      <section className="section grid grid-2">
-        <div className="card">
-          <h2>What’s being reported about the money</h2>
-          <p className="muted small">Stories from Nigerian outlets that mention {s.name} alongside budgets, contracts, projects, loans or allocations.</p>
-          <NewsList items={newsFor(id)} />
-        </div>
-        <div className="ask">
+        <div className="ask compact">
           <h2>Questions to ask</h2>
           <ol>
-            {!isFct && <li>{s.name} received {naira(m.faac_12m)} in federal allocations in 12 months. Where is the {new Date().getFullYear()} budget performance report showing what it was spent on?</li>}
-            <li>{s.name}’s {s.lga_count} councils were allocated {naira(m.lga_faac_12m)}. Is every council being paid directly, as the Supreme Court ordered in July 2024 — or through a state–LG joint account?</li>
-            <li>Which capital projects in my LGA were funded this year, who are the contractors, and what has been paid?</li>
-            {m.debt_total ? <li>The state owes {naira(m.debt_total)}. What was each loan for, and what has it delivered?</li> : null}
-            {m.faac_dependency !== null && m.faac_dependency > 0.6 ? <li>{pct(m.faac_dependency)} of revenue comes from FAAC. What is the plan to raise more without overtaxing small traders?</li> : null}
+            {!isFct && <li>We got {naira(m.faac_12m)} in 12 months. Where is the budget performance report showing what it bought?</li>}
+            <li>Are all {s.lga_count} councils paid directly, as the Supreme Court ordered in 2024, or through a joint account?</li>
+            <li>Which projects in my LGA were funded this year, who are the contractors, and what has been paid?</li>
+            {m.debt_total ? <li>What was each loan in the {naira(m.debt_total)} debt for, and what has it delivered?</li> : null}
           </ol>
           <ShareBox text={`${s.name} got ${naira(m.faac_12m)} from FAAC in 12 months and its councils got ${naira(m.lga_faac_12m)}. Where did it go?`} />
           {qa.length > 0 && (
-            <div className="flag" style={{ marginTop: 16 }}>
-              <strong>Data integrity note.</strong>
+            <div className="flag small" style={{ marginTop: 10 }}>
+              <strong>Data note:</strong>{" "}
               {qa.map((q) => (
-                <p key={q.month} className="small" style={{ margin: "6px 0 0" }}>
-                  {month(q.month)}: {q.message} {q.source && <a href={q.source}>Source PDF</a>}
-                </p>
+                <span key={q.month}>{month(q.month)}: {q.message} {q.source && <a href={q.source}>Source</a>} </span>
               ))}
             </div>
           )}
-          <p className="small muted" style={{ marginTop: 16 }}>
-            Population {num(m.population)} (NPC 2022 projection). Months are FAAC sharing months. Sources: OAGF, DMO, NBS. <Link href="/data/">Methods</Link>.
-          </p>
         </div>
+      </section>
+
+      <section className="section card">
+        <Tabs
+          tabs={[
+            { id: "money-in", label: "Money in", content: moneyIn },
+            { id: "councils", label: `All ${s.lga_count} ${councils}`, content: councilsTab },
+            { id: "own-revenue", label: "Own revenue", content: revenueTab },
+            { id: "debt", label: "Debt", content: debtTab },
+            { id: "news", label: `News (${news.length})`, content: <NewsList items={news} /> },
+          ]}
+        />
+        <p className="small muted" style={{ marginTop: 10 }}>
+          Population {num(m.population)} (NPC 2022 projection). Months are FAAC sharing months. Sources: OAGF, DMO, NBS. <Link href="/data/">Methods</Link>.
+        </p>
       </section>
     </>
   );

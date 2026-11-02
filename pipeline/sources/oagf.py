@@ -219,3 +219,44 @@ if __name__ == "__main__":
     for f in sys.argv[1:]:
         r = parse_pdf(f)
         print(r["file"], r["revenue_month"], r["shared_month"], r["qa"])
+
+
+def _col_kind(label):
+    l = label.lower()
+    if "value added" in l or "vat" in l:
+        return "vat"
+    if l.startswith("statutory") or "gross statutory" in l:
+        return "statutory"
+    if l.strip() == "total":
+        return "total"
+    return "other"  # exchange gain, EMTL, augmentation, solid minerals...
+
+
+def parse_table1(path):
+    """Table I only (page 1): where the month's gross revenue went, split by revenue stream.
+
+    Returns {"columns": [{"label", "kind"}], "rows": [{"label", "values": {column label: amount}}]}.
+    """
+    with pdfplumber.open(path) as pdf:
+        page = pdf.pages[0]
+        text = page.extract_text() or ""
+        rev, shared = _period(text)
+        for tb in page.extract_tables():
+            hdr_i = next((i for i, r in enumerate(tb) if any(c and "Beneficiar" in c for c in r)), None)
+            if hdr_i is None:
+                continue
+            labels = [clean_name(c) for c in tb[hdr_i]]
+            cols = [(j, l) for j, l in enumerate(labels) if j >= 2 and l]
+            rows, pending = [], ""
+            for r in tb[hdr_i + 1:]:
+                label = clean_name(" ".join(c for c in r[:2] if c))
+                label = re.sub(r"^\d+\s*(?=[A-Za-z0-9%])", "", label) if not label.startswith("13%") else label
+                values = {l: parse_money(r[j]) for j, l in cols if j < len(r) and parse_money(r[j]) is not None}
+                if not values:
+                    pending = (pending + " " + label).strip()  # label wrapped onto its own row
+                    continue
+                rows.append({"label": (pending + " " + label).strip(), "values": values})
+                pending = ""
+            return {"revenue_month": rev, "shared_month": shared,
+                    "columns": [{"label": l, "kind": _col_kind(l)} for _, l in cols], "rows": rows}
+    return {"revenue_month": rev, "shared_month": shared, "columns": [], "rows": []}

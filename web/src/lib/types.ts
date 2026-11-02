@@ -8,6 +8,8 @@ export type FaacMonth = {
   vat_gross: number | null;
   total_gross: number | null;
   total_net: number | null;
+  other: number | null;
+  rm: string;
 };
 
 export type StateMetrics = {
@@ -29,6 +31,12 @@ export type StateMetrics = {
   faac_per_capita_12m: number | null;
   igr_per_capita: number | null;
   debt_per_capita: number | null;
+  statutory_12m: number | null;
+  derivation_12m: number | null;
+  vat_12m: number | null;
+  other_12m: number | null;
+  vat_avg_old_law: number | null;
+  vat_avg_new_law: number | null;
 };
 
 export type IgrYear = {
@@ -52,6 +60,7 @@ export type StateData = {
   zone: string;
   lga_count: number;
   population: number | null;
+  population_range: { npc_2022: number | null; worldpop_2025: number | null };
   metrics: StateMetrics;
   faac: FaacMonth[];
   lga_faac: { m: string; net: number }[];
@@ -93,6 +102,23 @@ export type National = {
     source: string;
   }[];
   igr_yearly: { year: number; total: number }[];
+  revenue_mix: {
+    month: string;
+    revenue_month: string;
+    gross: number;
+    statutory: number;
+    vat: number;
+    other_streams: number;
+    other_stream_labels: string[];
+    mineral_est: number | null;
+    governments: number;
+    collection: number;
+    extra_to_states: number;
+    set_aside: number;
+    set_aside_items: { label: string; amount: number }[];
+    source: string | null;
+  }[];
+  new_vat_law_from: string;
   population: number;
   last12: string[];
 };

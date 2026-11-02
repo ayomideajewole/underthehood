@@ -64,6 +64,7 @@ def load_faac():
         if not r["shared_month"]:
             continue
         r["url"] = urls.get(Path(f).name)
+        r["table1"] = cached("oagf_t1", f, oagf.parse_table1)
         # Re-uploads (…-1.pdf, …-2.pdf) supersede the original for the same month.
         prev = by_month.get(r["shared_month"])
         if prev is None or Path(f).stem > Path(prev["file"]).stem:
@@ -118,6 +119,71 @@ def national_faac(months):
     return rows
 
 
+_COLLECTION = re.compile(r"cost of collection|refund to (ncs|nuprc)|refund on cost", re.I)
+_GOVTS = re.compile(r"^(FGN|State|LGCs) \(see|^13% derivation", re.I)
+_SET_ASIDE_NAMES = [
+    (r"non.?oil excess", "Transfer to Non-Oil Excess Revenue Account"),
+    (r"security emerg", "National Security Emergency Fund"),
+    (r"\bNSIA\b", "Transfer to NSIA"),
+    (r"MDGIF", "Transfer to MDGIF"),
+]
+
+
+def _set_aside_name(label):
+    """The same fund is labelled differently month to month; use one name so totals add up."""
+    for pat, name in _SET_ASIDE_NAMES:
+        if re.search(pat, label, re.I):
+            return name
+    return re.sub(r"\s+for the month.*$", "", label, flags=re.I)
+
+
+NEW_VAT_LAW = "2026-01"  # Nigeria Tax Act 2025: revenue from Jan 2026 is shared FG 10 / states 55 / LGs 35
+
+
+def revenue_mix(months):
+    """Where each month's gross Federation Account revenue came from and where it went, from Table I."""
+    out = []
+    for r in months:
+        t = r.get("table1") or {}
+        kinds = {c["label"]: c["kind"] for c in t.get("columns", [])}
+        rows = t.get("rows", [])
+        total_row = next((x for x in rows if x["label"].upper() == "TOTAL"), None)
+        if not total_row:
+            continue
+        items = [x for x in rows if x is not total_row]
+        # Fill any TOTAL cell the PDF extraction lost by summing that column (Oct 2024 has this).
+        for c in kinds:
+            if total_row["values"].get(c) is None:
+                total_row["values"][c] = sum(x["values"].get(c) or 0 for x in items)
+        by_kind = lambda row, k: sum(v for c, v in row["values"].items() if kinds.get(c) == k)  # noqa: E731
+        main_deriv = next((x for x in items if x["label"].lower().startswith("13% derivation fund")), None)
+        mineral_est = by_kind(main_deriv, "statutory") / 0.13 if main_deriv else None
+        groups = {"governments": 0.0, "collection": 0.0, "extra_to_states": 0.0, "set_aside": 0.0}
+        set_aside = []
+        for x in items:
+            amt = x["values"].get(next((c for c, k in kinds.items() if k == "total"), ""), 0.0) or 0.0
+            if _GOVTS.search(x["label"]):
+                groups["governments"] += amt
+            elif _COLLECTION.search(x["label"]):
+                groups["collection"] += amt
+            elif _EXTRA.search(x["label"]):
+                groups["extra_to_states"] += amt
+            else:
+                groups["set_aside"] += amt
+                set_aside.append({"label": _set_aside_name(x["label"]), "amount": amt})
+        statutory = by_kind(total_row, "statutory")
+        out.append({
+            "month": r["shared_month"], "revenue_month": r["revenue_month"],
+            "gross": by_kind(total_row, "total"), "statutory": statutory, "vat": by_kind(total_row, "vat"),
+            "other_streams": by_kind(total_row, "other"),
+            "other_stream_labels": [c for c, k in kinds.items() if k == "other"],
+            # Estimate: the 13% derivation fund is by law 13% of mineral (oil, gas, solid minerals) revenue.
+            "mineral_est": min(mineral_est, statutory) if mineral_est else None,
+            **groups, "set_aside_items": set_aside, "source": r["url"],
+        })
+    return out
+
+
 def build():
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "lgas").mkdir(exist_ok=True)
@@ -155,6 +221,14 @@ def build():
             if sid:
                 pop[sid] = int(row["T_TL"])
 
+    # Alternative estimate shown alongside NPC as a range (no census since 2006).
+    pop_alt = {}
+    with open(REF / "worldpop_v3_states_2025.csv") as fh:
+        for row in csv.DictReader(fh):
+            sid = state_id(row["statename"])
+            if sid:
+                pop_alt[sid] = round(float(row["population"]))
+
     latest_dom = max(dom)
     latest_ext = max(ext)
     fx_ext = tot.get(latest_ext, {}).get("usd_ngn")
@@ -179,9 +253,14 @@ def build():
         for r in months:
             st = r["states"].get(sid)
             if st:
-                faac.append({"m": r["shared_month"], **{k: st.get(k) for k in (
+                row = {"m": r["shared_month"], "rm": r["revenue_month"], **{k: st.get(k) for k in (
                     "statutory", "derivation", "external_debt", "ispo", "other_deductions",
-                    "vat_gross", "total_gross", "total_net")}})
+                    "vat_gross", "total_gross", "total_net")}}
+                # Ecology, exchange gain, EMTL, augmentation, solid minerals: whatever else is in the gross.
+                parts = [row["statutory"], row["vat_gross"], row["total_gross"]]
+                row["other"] = (row["total_gross"] - row["statutory"] - (row["derivation"] or 0) - row["vat_gross"]
+                                if None not in parts else None)
+                faac.append(row)
             if sid in r["lga_summary"]:
                 lga_monthly.append({"m": r["shared_month"], "net": r["lga_summary"][sid]})
             councils = [x for x in r["lgas"] if x["state"] == sid]
@@ -189,6 +268,10 @@ def build():
             for pos, j in enumerate(match_councils(canon, [x["name"] for x in councils])):
                 if j is not None:
                     lgas[j]["monthly"].append({"m": r["shared_month"], "net": councils[pos]["net"], "ok": detail_ok})
+
+        def avg_vat(series, pred):
+            vals = [x["vat_gross"] for x in series if x.get("rm") and pred(x["rm"]) and x.get("vat_gross") is not None]
+            return sum(vals) / len(vals) if vals else None
 
         def total(series, key, pred):
             vals = [x[key] for x in series if pred(x["m"]) and x.get(key) is not None]
@@ -225,10 +308,17 @@ def build():
             "population": p,
             "faac_per_capita_12m": (total(faac, "total_gross", lambda m: m in last12) or 0) / p if p and faac else None,
             "igr_per_capita": igr_y / p if p and igr_y else None,
+            "statutory_12m": total(faac, "statutory", lambda m: m in last12),
+            "derivation_12m": total(faac, "derivation", lambda m: m in last12),
+            "vat_12m": total(faac, "vat_gross", lambda m: m in last12),
+            "other_12m": total(faac, "other", lambda m: m in last12),
+            "vat_avg_old_law": avg_vat(faac, lambda rm: "2025-01" <= rm < NEW_VAT_LAW),
+            "vat_avg_new_law": avg_vat(faac, lambda rm: rm >= NEW_VAT_LAW),
             "debt_per_capita": debt_total / p if p and debt_total else None,
         }
         states_out.append({
             "id": sid, "name": name, "zone": zone, "lga_count": n_lga, "population": p,
+            "population_range": {"npc_2022": p, "worldpop_2025": pop_alt.get(sid)},
             "metrics": metrics,
             "faac": faac, "lga_faac": lga_monthly,
             "igr": [{"year": yy, **(igr[yy].get(sid) or {})} for yy in igr_years if igr[yy].get(sid)],
@@ -262,6 +352,8 @@ def build():
             d["states_external"] = sum(ext[d["as_at"]]["usd"].values()) * d["usd_ngn"]
     national = {
         "faac_monthly": nat_faac,
+        "revenue_mix": revenue_mix(months),
+        "new_vat_law_from": NEW_VAT_LAW,
         "debt_quarterly": debt_q,
         "igr_yearly": [{"year": yy, "total": sum((v.get("total") or 0) for v in igr[yy].values())} for yy in igr_years],
         "population": sum(pop.values()),

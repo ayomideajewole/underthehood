@@ -46,7 +46,11 @@ export default function DataPage() {
         <li><strong>Extra transfers</strong> (Infrastructure Development Fund, security intervention, WHT refunds) are listed in OAGF Table I but not split by state, so they are reported only nationally.</li>
         <li><strong>Council allocation</strong> is OAGF’s per-LGC “Total Net Allocation”. It is what FAAC allocated — not proof the council received it, since many states still operate State–LG joint accounts.</li>
         <li><strong>FAAC dependence</strong> = FAAC ÷ (FAAC + IGR) for the same calendar year.</li>
-        <li><strong>Per resident</strong> figures use NPC 2022 projections (the last census was 2006), so treat them as indicative.</li>
+        <li><strong>Per resident</strong> figures use NPC 2022 projections. Nigeria has had no census since 2006, so state pages also show the WorldPop/GRID3 2025 estimate (satellite-based, scaled to UN totals) as a range. The two differ by up to ~40% for some states. Treat per-resident figures as indicative.</li>
+        <li><strong>FAAC components</strong> (state pages) come from OAGF Table III: statutory allocation (the general sharing formula), 13% derivation (oil-producing states only), VAT, and “other” (ecology fund plus month-specific items such as exchange gain, EMTL and augmentation).</li>
+        <li><strong>Oil, gas &amp; minerals (estimated)</strong> = the month’s 13% derivation fund ÷ 0.13, since derivation is by law 13% of mineral revenue. OAGF does not publish revenue line by line, so this is an estimate.</li>
+        <li><strong>Set aside before sharing</strong>: every Table I line that is not a share to FG/states/LGs, a derivation payment, a cost of collection or an extra transfer to states. Examples are transfers to the NSIA, the Non-Oil Excess Revenue Account, special funds and refunds.</li>
+        <li><strong>New VAT law:</strong> under the Nigeria Tax Act 2025, VAT from January 2026 is shared FG 10% / states 55% / LGs 35% (previously 15/50/35). State pages compare average monthly VAT before and after.</li>
         <li>The FCT receives its federal funding through the FGN share, so it has no state-government FAAC line; its six area councils are included.</li>
       </ul>
 
@@ -76,6 +80,7 @@ export default function DataPage() {
       <ul>
         <li>Spending: states publish budgets and quarterly budget performance reports on their own sites, in inconsistent formats. Collecting them is the next phase.</li>
         <li>Local government budgets and audited accounts are rarely published at all.</li>
+        <li>VAT generated in each state (as opposed to received) is reported to FAAC by the Nigeria Revenue Service but is not published as a downloadable document we can cite, so it is not shown yet.</li>
         <li>News items are matched to places by keyword and may occasionally be mis-tagged.</li>
       </ul>
     </div>

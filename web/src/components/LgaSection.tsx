@@ -6,7 +6,7 @@ import { naira } from "@/lib/format";
 
 type Row = { id: string; name: string; total_12m: number };
 
-export default function LgaSection({ state, rows }: { state: string; rows: Row[] }) {
+export default function LgaSection({ state, rows, mapOnly = false }: { state: string; rows: Row[]; mapOnly?: boolean }) {
   const [q, setQ] = useState("");
   const [desc, setDesc] = useState(true);
   const values = useMemo(() => Object.fromEntries(rows.map((r) => [r.id, r.total_12m])), [rows]);
@@ -16,35 +16,35 @@ export default function LgaSection({ state, rows }: { state: string; rows: Row[]
     [rows, q, desc],
   );
   const max = Math.max(...rows.map((r) => r.total_12m));
+  if (mapOnly)
+    return (
+      <ChoroplethMap
+        geoUrl={`/data/geo/lga-${state}.json`}
+        values={values}
+        names={names}
+        format={(v) => naira(v)}
+        href={(id) => `/state/${state}/lga/${id}/`}
+        label="Map of 12-month FAAC allocation by local government. Select a council to open it."
+        height={340}
+      />
+    );
+  // The full view is the searchable list; the map sits in the page summary above it.
   return (
-    <div className="grid grid-2" style={{ alignItems: "start" }}>
-      <div>
-        <ChoroplethMap
-          geoUrl={`/data/geo/lga-${state}.json`}
-          values={values}
-          names={names}
-          format={(v) => naira(v)}
-          href={(id) => `/state/${state}/lga/${id}/`}
-          label="Map of 12-month FAAC allocation by local government"
-          height={380}
-        />
+    <div>
+      <div className="controls">
+        <input type="search" placeholder="Find a local government…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter local governments" />
+        <button className="pill" onClick={() => setDesc((d) => !d)} style={{ cursor: "pointer" }}>
+          {desc ? "Highest first" : "Lowest first"}
+        </button>
       </div>
-      <div>
-        <div className="controls">
-          <input type="search" placeholder="Find a local government…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter local governments" />
-          <button className="pill" onClick={() => setDesc((d) => !d)} style={{ cursor: "pointer" }}>
-            {desc ? "Highest first" : "Lowest first"}
-          </button>
-        </div>
-        <div className="table-scroll" style={{ maxHeight: 400 }}>
-          {shown.map((r) => (
-            <div className="bar-row" key={r.id}>
-              <Link href={`/state/${state}/lga/${r.id}/`}>{r.name}</Link>
-              <div className="track"><div className="fill" style={{ width: `${(r.total_12m / max) * 100}%` }} /></div>
-              <span className="v">{naira(r.total_12m)}</span>
-            </div>
-          ))}
-        </div>
+      <div className="table-scroll" style={{ maxHeight: 400 }}>
+        {shown.map((r) => (
+          <div className="bar-row" key={r.id}>
+            <Link href={`/state/${state}/lga/${r.id}/`}>{r.name}</Link>
+            <div className="track"><div className="fill" style={{ width: `${(r.total_12m / max) * 100}%` }} /></div>
+            <span className="v">{naira(r.total_12m)}</span>
+          </div>
+        ))}
       </div>
     </div>
   );

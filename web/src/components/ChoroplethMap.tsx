@@ -12,11 +12,17 @@ type Props = {
   href?: (id: string) => string;
   label: string;
   height?: number;
+  /** When provided, hovering previews a place here instead of showing a tooltip. */
+  onHover?: (id: string | null) => void;
+  /** Touch devices have no hover: the first tap calls this, and the panel offers the link. */
+  onPick?: (id: string) => void;
+  selected?: string | null;
 };
 
 const BINS = 7;
 
-export default function ChoroplethMap({ geoUrl, values, names, format, href, label, height = 420 }: Props) {
+export default function ChoroplethMap({ geoUrl, values, names, format, href, label, height = 420, onHover, onPick, selected }: Props) {
+  const [touch, setTouch] = useState(false);
   const [geo, setGeo] = useState<FeatureCollection<Geometry, { id?: string | null; name?: string }> | null>(null);
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
   const router = useRouter();
@@ -66,18 +72,27 @@ export default function ChoroplethMap({ geoUrl, values, names, format, href, lab
                 d={path(f) ?? undefined}
                 fill={b < 0 ? "var(--seq-none)" : `var(--seq-${b})`}
                 tabIndex={href && id ? 0 : -1}
+                style={selected === id ? { stroke: "var(--text-primary)", strokeWidth: 2 } : undefined}
                 aria-label={`${name}: ${v === null || v === undefined ? "no data" : format(v)}`}
+                onPointerDown={(e) => setTouch(e.pointerType !== "mouse")}
                 onPointerMove={(e) => {
+                  if (e.pointerType !== "mouse") return;
+                  if (onHover) return onHover(id);
                   const r = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
                   setHover({ id, x: e.clientX - r.left, y: e.clientY - r.top });
                 }}
-                onPointerLeave={() => setHover(null)}
+                onPointerLeave={() => (onHover ? onHover(null) : setHover(null))}
                 onFocus={(e) => {
+                  if (onHover) return onHover(id);
                   const bb = (e.currentTarget as SVGPathElement).getBBox();
                   setHover({ id, x: (bb.x + bb.width / 2) * 0.9, y: bb.y });
                 }}
-                onBlur={() => setHover(null)}
-                onClick={() => href && id && router.push(href(id))}
+                onBlur={() => (onHover ? onHover(null) : setHover(null))}
+                onClick={() => {
+                  if (!id) return;
+                  if (touch && onPick) return onPick(id);
+                  if (href) router.push(href(id));
+                }}
                 onKeyDown={(e) => e.key === "Enter" && href && id && router.push(href(id))}
               />
             );

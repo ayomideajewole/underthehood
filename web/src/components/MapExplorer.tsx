@@ -30,7 +30,7 @@ type MetricKey = "faac_12m" | "lga_faac_12m" | "faac_per_capita_12m" | "igr_year
 const METRICS: { key: MetricKey; label: string; fmt: (v: number) => string; help: string }[] = [
   { key: "faac_12m", label: "FAAC to state", fmt: (v) => naira(v), help: "Gross FAAC allocation to the state government, last 12 months (incl. 13% derivation)." },
   { key: "lga_faac_12m", label: "FAAC to its LGs", fmt: (v) => naira(v), help: "Net allocation to all the state's local government councils, last 12 months." },
-  { key: "faac_per_capita_12m", label: "FAAC per resident", fmt: (v) => naira(v), help: "State FAAC (12m) ÷ NPC 2022 projected population. Population estimates are uncertain." },
+  { key: "faac_per_capita_12m", label: "FAAC per resident", fmt: (v) => naira(v), help: "State FAAC over the past year ÷ NPC 2022 projected population. Population estimates are uncertain." },
   { key: "igr_year", label: "Own revenue", fmt: (v) => naira(v), help: "Internally generated revenue (IGR), latest NBS year." },
   { key: "igr_per_capita", label: "Own revenue per resident", fmt: (v) => naira(v), help: "IGR ÷ NPC 2022 projected population." },
   { key: "vat_12m", label: "VAT received", fmt: (v) => naira(v), help: "VAT paid to the state government in the last 12 months (states get 55% of the VAT pool since Jan 2026)." },
@@ -88,7 +88,7 @@ export default function MapExplorer({ rows, year }: { rows: ExplorerRow[]; year:
               format={m.fmt}
               href={(id) => `/state/${id}/`}
               label={`Map of ${m.label} by state. Select a state to open it.`}
-              height={400}
+              height={480}
               onHover={setHover}
               onPick={setPicked}
               selected={hover ?? picked}
@@ -119,20 +119,26 @@ export default function MapExplorer({ rows, year }: { rows: ExplorerRow[]; year:
           )}
         </div>
 
-        <aside className="card panel" aria-live="polite">
+        <aside className={`card panel${picked && (!hover || hover === picked) ? " is-sheet" : ""}`} aria-live="polite">
           {focus ? (
             <>
-              <div className="eyebrow">{focus.zone}</div>
+              {picked && (!hover || hover === picked) && (
+                <button className="btn-quiet panel-close" onClick={() => setPicked(null)} aria-label="Close">
+                  Close
+                </button>
+              )}
+              <div className="eyebrow">{focus.zone} · {focus.lga_count} {focus.id === "fct" ? "area councils" : "LGAs"}</div>
               <h2>{focus.name}{focus.id === "fct" ? "" : " State"}</h2>
               <div className="small muted">
-                {m.label}: <strong style={{ color: "var(--text-primary)" }}>{focus[metric] === null ? "—" : m.fmt(focus[metric] as number)}</strong>
+                <span className="panel-figure">{focus[metric] === null ? "—" : m.fmt(focus[metric] as number)}</span>
+                {m.label}
                 {focus[metric] !== null && ` · #${rankOf(focus.id)} of ${byMetric.length}`}
               </div>
               <div className="rows">
                 {focus.id !== "fct" && (
-                  <div className="r"><span className="k">FAAC to state (12m)</span><Sparkline values={focus.faac_spark} color="var(--series-2)" label="Monthly trend" /><span className="v">{naira(focus.faac_12m)}</span></div>
+                  <div className="r"><span className="k">FAAC to state, past year</span><Sparkline values={focus.faac_spark} color="var(--series-2)" label="Monthly trend" /><span className="v">{naira(focus.faac_12m)}</span></div>
                 )}
-                <div className="r"><span className="k">Its {focus.lga_count} {focus.id === "fct" ? "councils" : "LGs"} (12m)</span><Sparkline values={focus.lga_spark} color="var(--series-3)" label="Monthly trend" /><span className="v">{naira(focus.lga_faac_12m)}</span></div>
+                <div className="r"><span className="k">Its {focus.lga_count} {focus.id === "fct" ? "councils" : "LGs"}, past year</span><Sparkline values={focus.lga_spark} color="var(--series-3)" label="Monthly trend" /><span className="v">{naira(focus.lga_faac_12m)}</span></div>
                 <div className="r"><span className="k">Own revenue ({year})</span><span /><span className="v">{naira(focus.igr_year)}</span></div>
                 {focus.vat_12m !== null && focus.faac_12m ? (
                   <div className="r"><span className="k">VAT share of its FAAC</span><span /><span className="v">{pct(focus.vat_12m / focus.faac_12m)}</span></div>

@@ -1,4 +1,4 @@
-# Under The Hood
+# StateOf
 
 Follow Nigeria's public money: what the federal government, 36 states, the FCT and 774 local
 governments receive from the Federation Account, raise themselves, and owe — with every

@@ -20,7 +20,7 @@ import requests
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common import STATES  # noqa: E402
 
-UA = {"User-Agent": "UnderTheHood/0.1 (+https://github.com/; civic fiscal transparency)"}
+UA = {"User-Agent": "StateOf/0.1 (+https://github.com/; civic fiscal transparency)"}
 
 OUTLETS = {
     "Premium Times": "https://www.premiumtimesng.com/feed",

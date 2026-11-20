@@ -61,7 +61,7 @@ export default async function LgaPage({ params }: { params: Promise<{ id: string
         <div className="card stat">
           <div className="label">Rank nationally</div>
           <div className="value">{natRank} of 774</div>
-          <div className="note">By 12-month net allocation</div>
+          <div className="note">By net allocation over the past year</div>
         </div>
         <div className="card stat">
           <div className="label">Allocated · last {monthly.length} months</div>
@@ -82,7 +82,7 @@ export default async function LgaPage({ params }: { params: Promise<{ id: string
         {flagged.length > 0 && (
           <p className="flag small" style={{ marginTop: 12 }}>
             <strong>Caution:</strong> in {flagged.map((x) => month(x.m)).join(", ")}, OAGF’s council rows for {s.name} don’t add up to its own
-            state total, so individual council figures for that month may be understated. <Link href="/data/#integrity">Details</Link>
+            state total, so individual council figures for that month may be understated.
           </p>
         )}
       </section>

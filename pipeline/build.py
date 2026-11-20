@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "pipeline"))
 sys.path.insert(0, str(ROOT / "pipeline" / "sources"))
 
 from common import STATES, slug  # noqa: E402
+import bir  # noqa: E402
 import dmo  # noqa: E402
 import geo  # noqa: E402
 import nbs  # noqa: E402
@@ -184,6 +185,74 @@ def revenue_mix(months):
     return out
 
 
+def load_bir():
+    """Parsed Budget Implementation Reports per state: one entry per (year, quarter)."""
+    import csv
+    with open(REF / "state_budget_sources.csv") as fh:
+        pilot = [r["state"] for r in csv.DictReader(fh)]
+    out = {}
+    for sid in pilot:
+        folder = RAW / "bir" / sid
+        manifest = json.loads((folder / "manifest.json").read_text()) if (folder / "manifest.json").exists() else {}
+        by_period = {}
+        for f in sorted(folder.glob("*.pdf")):
+            r = cached("bir", f, bir.parse_pdf)
+            if not r or not r.get("year") or not r.get("quarter"):
+                continue
+            if r.get("unreadable") and (r["year"], r["quarter"]) in by_period:
+                continue  # a readable copy of the same quarter wins
+            key = (r["year"], r["quarter"])
+            # A re-upload (…-1.pdf) of the same quarter supersedes the earlier file.
+            prev = by_period.get(key)
+            if prev is None or prev.get("unreadable") or f.stem > prev["file"]:
+                by_period[key] = {**r, "file": f.stem, "source": manifest.get(f.name)}
+        for v in by_period.values():
+            v["notes"] = list(v.get("notes", [])) + _bir_checks(v)
+        out[sid] = [{"period": f"{y}-Q{q}", **v} for (y, q), v in sorted(by_period.items())]
+    return pilot, out
+
+
+def _bir_checks(r):
+    """personnel + other recurrent = recurrent; recurrent + capital = total. Returns caution notes."""
+    if r.get("unreadable"):
+        return []
+    R, notes = r["rows"], []
+    for col, label in (("ytd", "actuals"), ("approved", "budget")):
+        try:
+            a = R["personnel"][col] + R["other_recurrent"][col]
+            b = R["recurrent_expenditure"][col]
+            c = R["recurrent_expenditure"][col] + R["capital"][col]
+            d = R["total_expenditure"][col]
+        except (KeyError, TypeError):
+            continue
+        if abs(a - b) > max(1e6, b * 0.002) or abs(c - d) > max(1e6, d * 0.002):
+            notes.append(f"{label} columns in this report don't add up; treat with caution")
+    return notes
+
+
+def bir_metrics(reports):
+    """Headline spending figures from a state's latest report (year to date)."""
+    reports = [r for r in reports if not r.get("unreadable")]
+    if not reports:
+        return None
+    r = reports[-1]
+    rows = r["rows"]
+    g = lambda k, c="ytd": (rows.get(k) or {}).get(c)  # noqa: E731
+    div = lambda a, b: a / b if a is not None and b else None  # noqa: E731
+    return {
+        "period": r["period"], "months": r["quarter"] * 3, "source": r["source"], "notes": r.get("notes", []),
+        "personnel_ytd": g("personnel"), "personnel_budget": g("personnel", "approved"),
+        "personnel_budget_used": div(g("personnel"), g("personnel", "approved")),
+        "personnel_share_of_spend": div(g("personnel"), g("total_expenditure")),
+        "personnel_vs_faac": div(g("personnel"), g("faac")),
+        "overhead_ytd": g("overhead"), "capital_ytd": g("capital"), "capital_budget": g("capital", "approved"),
+        "capital_budget_used": div(g("capital"), g("capital", "approved")),
+        "total_spend_ytd": g("total_expenditure"), "total_budget": g("total_expenditure", "approved"),
+        "budget_used": div(g("total_expenditure"), g("total_expenditure", "approved")),
+        "faac_ytd": g("faac"), "igr_ytd": g("igr"),
+    }
+
+
 def build():
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "lgas").mkdir(exist_ok=True)
@@ -228,6 +297,8 @@ def build():
             sid = state_id(row["statename"])
             if sid:
                 pop_alt[sid] = round(float(row["population"]))
+
+    bir_pilot, bir_reports = load_bir()
 
     latest_dom = max(dom)
     latest_ext = max(ext)
@@ -323,6 +394,12 @@ def build():
             "faac": faac, "lga_faac": lga_monthly,
             "igr": [{"year": yy, **(igr[yy].get(sid) or {})} for yy in igr_years if igr[yy].get(sid)],
             "debt": {"domestic": dom_series, "external": ext_series},
+            "spending": {
+                "tracked": sid in bir_pilot,
+                "reports": [{"period": r["period"], "source": r["source"], "notes": r.get("notes", []),
+                             "unreadable": bool(r.get("unreadable")), "rows": r["rows"]} for r in bir_reports.get(sid, [])],
+                "latest": bir_metrics(bir_reports.get(sid, [])),
+            },
         })
         for l in lgas:
             l["total_12m"] = sum(x["net"] for x in l["monthly"] if x["m"] in last12)
@@ -353,6 +430,7 @@ def build():
     national = {
         "faac_monthly": nat_faac,
         "revenue_mix": revenue_mix(months),
+        "spending_pilot": bir_pilot,
         "new_vat_law_from": NEW_VAT_LAW,
         "debt_quarterly": debt_q,
         "igr_yearly": [{"year": yy, "total": sum((v.get("total") or 0) for v in igr[yy].values())} for yy in igr_years],
@@ -377,6 +455,8 @@ def build():
              "url": "https://microdata.nigerianstat.gov.ng/index.php/catalog/170", "covers": "IGR per state by tax type, 2019 onward"},
             {"id": "npc", "name": "NPC population projections (2022) via OCHA HDX COD-PS",
              "url": "https://data.humdata.org/dataset/cod-ps-nga", "covers": "State population for per-capita figures"},
+            {"id": "bir", "name": "State Budget Implementation Reports (pilot states), from each state's own website",
+             "url": "", "covers": "Quarterly actual personnel (wage bill), overhead and capital spending vs approved budget"},
             {"id": "grid3", "name": "GRID3 boundaries via geoBoundaries (CC BY 4.0)",
              "url": "https://www.geoboundaries.org/", "covers": "State and LGA boundaries for maps"},
         ],

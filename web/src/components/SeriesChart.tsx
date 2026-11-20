@@ -125,7 +125,7 @@ export default function SeriesChart({ labels, series, kind = "stacked", height =
                   <path d={d} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" />
                   {s.values.map((v, i) =>
                     v === null ? null : (
-                      <circle key={i} cx={xMid(i)} cy={y(v)} r={hover === i ? 4.5 : n > 24 ? 0 : 3} fill={s.color} stroke="var(--surface-1)" strokeWidth={2} />
+                      <circle key={i} cx={xMid(i)} cy={y(v)} r={hover === i ? 4.5 : n > 24 ? 0 : 3} fill={s.color} stroke="var(--surface)" strokeWidth={2} />
                     ),
                   )}
                 </g>
@@ -198,7 +198,7 @@ export default function SeriesChart({ labels, series, kind = "stacked", height =
         <span>{note}</span>
         <button
           onClick={() => setShowTable((v) => !v)}
-          style={{ background: "none", border: "none", color: "var(--link)", cursor: "pointer", font: "inherit", padding: 0 }}
+          style={{ background: "none", border: "none", color: "var(--indigo)", cursor: "pointer", font: "inherit", padding: 0 }}
         >
           {showTable ? "Show chart" : "Show table"}
         </button>

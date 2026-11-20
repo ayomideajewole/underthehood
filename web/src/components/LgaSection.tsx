@@ -24,7 +24,7 @@ export default function LgaSection({ state, rows, mapOnly = false }: { state: st
         names={names}
         format={(v) => naira(v)}
         href={(id) => `/state/${state}/lga/${id}/`}
-        label="Map of 12-month FAAC allocation by local government. Select a council to open it."
+        label="Map of FAAC allocation over the past year by local government. Select a council to open it."
         height={340}
       />
     );

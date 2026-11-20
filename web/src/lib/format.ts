@@ -50,3 +50,10 @@ export const FORMATS = {
   usd: (v: number) => usd(v),
 };
 export type FormatKey = keyof typeof FORMATS;
+
+/** "2026-Q2" -> "Jan–Jun 2026" (reports are cumulative from January). */
+export function ytdLabel(period: string): string {
+  const [y, q] = period.split("-Q");
+  const end = ["Mar", "Jun", "Sep", "Dec"][+q - 1];
+  return `Jan–${end} ${y}`;
+}

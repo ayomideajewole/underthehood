@@ -6,7 +6,7 @@ name: Refresh data and deploy
 # One-time setup (repo Settings -> Secrets and variables -> Actions):
 #   secret   CLOUDFLARE_API_TOKEN   token with "Cloudflare Pages: Edit" permission
 #   secret   CLOUDFLARE_ACCOUNT_ID  from the Cloudflare dashboard sidebar
-#   variable CF_PAGES_PROJECT       name of the Pages project (e.g. underthehood)
+#   variable CF_PAGES_PROJECT       name of the Pages project (e.g. stateof)
 
 on:
   schedule:

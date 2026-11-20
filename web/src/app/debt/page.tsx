@@ -49,7 +49,7 @@ export default function DebtPage() {
             note="36 states + FCT"
           />
         </div>
-        <p className="small muted">Source: <a href={latest.source}>DMO total public debt reports</a>. External debt is converted at the CBN rate DMO reports (₦{latest.usd_ngn?.toLocaleString("en-NG")}/$ latest).</p>
+        <p className="small muted">Source: DMO total public debt reports. External debt is converted at the CBN rate DMO reports (₦{latest.usd_ngn?.toLocaleString("en-NG")}/$ latest).</p>
       </section>
 
       <section className="section grid grid-2">

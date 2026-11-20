@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 export const metadata: Metadata = { title: "About" };
 
 export default function About() {
   return (
     <div className="prose">
-      <h1>About Under The Hood</h1>
+      <h1>About StateOf</h1>
       <p className="lede">
         Most Nigerians know the President’s name and the federal budget headline. Far fewer know what their governor or council chairman
         receives each month — even though that money pays for the clinics, classrooms and roads closest to them.
@@ -19,10 +18,10 @@ export default function About() {
         <li>Flag where official documents contradict themselves.</li>
       </ul>
       <h2>What we don’t do</h2>
-      <p>We don’t take sides. Every figure links to the government document it came from, and the methods are public.</p>
+      <p>We don’t take sides. Every figure comes from an official government source, named under each chart and listed at the foot of every page.</p>
       <h2>Get involved</h2>
       <ul>
-        <li>Journalists and researchers: the full dataset is free to download on the <Link href="/data/">data page</Link>.</li>
+        <li>Journalists and researchers: the figures are free to reuse, with credit to the original agencies.</li>
         <li>Civil society groups: we want state budget performance reports and LG budgets — send links or files.</li>
         <li>Spotted an error? Tell us; we correct publicly.</li>
       </ul>

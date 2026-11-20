@@ -7,8 +7,10 @@ import NewsList from "@/components/NewsList";
 import ShareBox from "@/components/ShareBox";
 import Sparkline from "@/components/Sparkline";
 import Tabs from "@/components/Tabs";
+import SpendingTab from "@/components/SpendingTab";
 import { getLgas, getMeta, getNational, getState, getStates, newsFor } from "@/lib/data";
-import { date, month, naira, num, pct, quarter, usd } from "@/lib/format";
+import { questionsFor } from "@/lib/questions";
+import { date, month, naira, num, pct, quarter, usd, ytdLabel } from "@/lib/format";
 
 export function generateStaticParams() {
   return getStates().map((s) => ({ id: s.id }));
@@ -66,6 +68,8 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
   const isFct = id === "fct";
   const share = (v: number | null) => (v !== null && m.faac_12m ? v / m.faac_12m : null);
   const news = newsFor(id, undefined, 15);
+  const sp = s.spending.latest;
+  const questions = questionsFor(s, all);
 
   const last12 = s.faac.filter((r) => nat.last12.includes(r.m));
   const councils = isFct ? "area councils" : "LGs";
@@ -139,7 +143,7 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
         series={[{ key: "igr", label: "IGR", color: "var(--series-1)", values: s.igr.map((r) => r.total ?? null) }]}
         format="naira0"
         height={200}
-        note={<>Source: <a href="https://microdata.nigerianstat.gov.ng/index.php/catalog/170">NBS</a> / Joint Revenue Board.</>}
+        note="Source: NBS / Joint Revenue Board."
       />
       <div>
         <h3>Where IGR came from, {igrLatest?.year}</h3>
@@ -163,14 +167,14 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
         series={[{ key: "dom", label: "Domestic debt", color: "var(--series-1)", values: domestic.map((r) => r.naira) }]}
         format="naira0"
         height={200}
-        note={<>Source: <a href={domestic[domestic.length - 1]?.source}>DMO</a>, quarterly.</>}
+        note="Source: DMO, quarterly."
       />
       <div>
         <table className="data">
           <thead><tr><th>External debt</th><th className="n">USD</th><th className="n">Naira at CBN rate</th></tr></thead>
           <tbody>
             {ext.slice(-4).map((r) => (
-              <tr key={r.as_at}><td><a href={r.source}>{date(r.as_at)}</a></td><td className="n">{usd(r.usd)}</td><td className="n">{naira(r.naira)}</td></tr>
+              <tr key={r.as_at}><td>{date(r.as_at)}</td><td className="n">{usd(r.usd)}</td><td className="n">{naira(r.naira)}</td></tr>
             ))}
           </tbody>
         </table>
@@ -202,13 +206,13 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
       <div className="kpis">
         {!isFct && (
           <div className="kpi">
-            <span className="label">FAAC to state · 12m</span>
+            <span className="label">FAAC to state · past year</span>
             <div className="row"><span className="value">{naira(m.faac_12m)}</span><Sparkline values={last12.map((r) => r.total_gross)} color="var(--series-2)" label="Monthly FAAC trend" /></div>
             <span className="note">#{rank("faac_12m")} of 36 · {naira(m.faac_per_capita_12m, 0)}/resident</span>
           </div>
         )}
         <div className="kpi">
-          <span className="label">To its {s.lga_count} {councils} · 12m</span>
+          <span className="label">To its {s.lga_count} {councils} · past year</span>
           <div className="row"><span className="value">{naira(m.lga_faac_12m)}</span><Sparkline values={s.lga_faac.filter((r) => nat.last12.includes(r.m)).map((r) => r.net)} color="var(--series-3)" label="Monthly council allocation trend" /></div>
           <span className="note">≈ {naira((m.lga_faac_12m ?? 0) / s.lga_count)} per council</span>
         </div>
@@ -217,6 +221,13 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
           <div className="row"><span className="value">{naira(m.igr_year)}</span><Sparkline values={s.igr.map((r) => r.total ?? null)} color="var(--series-1)" label="IGR by year" /></div>
           <span className="note">#{rank("igr_year")} of 37 · {naira(m.igr_per_capita, 0)}/resident{m.faac_dependency !== null ? ` · ${pct(m.faac_dependency)} FAAC-dependent` : ""}</span>
         </div>
+        {sp && (
+          <div className="kpi">
+            <span className="label">Wage bill · {ytdLabel(sp.period)}</span>
+            <div className="row"><span className="value">{naira(sp.personnel_ytd)}</span></div>
+            <span className="note">{pct(sp.personnel_share_of_spend)} of spending{sp.personnel_vs_faac !== null ? ` · = ${pct(sp.personnel_vs_faac)} of FAAC` : ""} · <a href="#spending">details</a></span>
+          </div>
+        )}
         <div className="kpi">
           <span className="label">Debt · {quarter(s.debt.domestic[s.debt.domestic.length - 1]?.as_at ?? "")}</span>
           <div className="row"><span className="value">{naira(m.debt_total)}</span><Sparkline values={domestic.map((r) => r.naira)} color="var(--series-1)" label="Domestic debt by quarter" /></div>
@@ -226,23 +237,26 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
 
       <section className="section grid grid-2" style={{ alignItems: "start" }}>
         <div className="card" style={{ padding: 10 }}>
-          <div className="small muted" style={{ marginBottom: 4 }}>Click a council on the map · 12-month allocation</div>
+          <div className="small muted" style={{ marginBottom: 4 }}>Tap a council on the map · allocation over the past year</div>
           <LgaSection state={id} mapOnly rows={lgas.map((l) => ({ id: l.id, name: l.name, total_12m: l.total_12m }))} />
         </div>
         <div className="ask compact">
           <h2>Questions to ask</h2>
+          <p className="small muted" style={{ margin: "2px 0 0" }}>Picked from what stands out in {s.name}’s own numbers.</p>
           <ol>
-            {!isFct && <li>We got {naira(m.faac_12m)} in 12 months. Where is the budget performance report showing what it bought?</li>}
-            <li>Are all {s.lga_count} councils paid directly, as the Supreme Court ordered in 2024, or through a joint account?</li>
-            <li>Which projects in my LGA were funded this year, who are the contractors, and what has been paid?</li>
-            {m.debt_total ? <li>What was each loan in the {naira(m.debt_total)} debt for, and what has it delivered?</li> : null}
+            {questions.map((x) => (
+              <li key={x.q}>
+                {x.q}
+                <span className="ask-why">{x.why}</span>
+              </li>
+            ))}
           </ol>
           <ShareBox text={`${s.name} got ${naira(m.faac_12m)} from FAAC in 12 months and its councils got ${naira(m.lga_faac_12m)}. Where did it go?`} />
           {qa.length > 0 && (
             <div className="flag small" style={{ marginTop: 10 }}>
               <strong>Data note:</strong>{" "}
               {qa.map((q) => (
-                <span key={q.month}>{month(q.month)}: {q.message} {q.source && <a href={q.source}>Source</a>} </span>
+                <span key={q.month}>{month(q.month)}: {q.message} </span>
               ))}
             </div>
           )}
@@ -255,12 +269,13 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
             { id: "money-in", label: "Money in", content: moneyIn },
             { id: "councils", label: `All ${s.lga_count} ${councils}`, content: councilsTab },
             { id: "own-revenue", label: "Own revenue", content: revenueTab },
+            { id: "spending", label: sp ? "Spending & wage bill" : "Spending", content: <SpendingTab s={s} /> },
             { id: "debt", label: "Debt", content: debtTab },
             { id: "news", label: `News (${news.length})`, content: <NewsList items={news} /> },
           ]}
         />
         <p className="small muted" style={{ marginTop: 10 }}>
-          Population {num(m.population)} (NPC 2022 projection). Months are FAAC sharing months. Sources: OAGF, DMO, NBS. <Link href="/data/">Methods</Link>.
+          Population {num(m.population)} (NPC 2022 projection). Months are FAAC sharing months. Sources: OAGF, DMO, NBS.
         </p>
       </section>
     </>

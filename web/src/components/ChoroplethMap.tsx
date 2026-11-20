@@ -72,7 +72,7 @@ export default function ChoroplethMap({ geoUrl, values, names, format, href, lab
                 d={path(f) ?? undefined}
                 fill={b < 0 ? "var(--seq-none)" : `var(--seq-${b})`}
                 tabIndex={href && id ? 0 : -1}
-                style={selected === id ? { stroke: "var(--text-primary)", strokeWidth: 2 } : undefined}
+                style={selected === id ? { stroke: "var(--ink)", strokeWidth: 2.5 } : undefined}
                 aria-label={`${name}: ${v === null || v === undefined ? "no data" : format(v)}`}
                 onPointerDown={(e) => setTouch(e.pointerType !== "mouse")}
                 onPointerMove={(e) => {

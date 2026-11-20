@@ -1,0 +1,12 @@
+state,method,url,seed_urls
+lagos,wp_media,https://lagosmepb.org,
+kano,wp_media,https://budget.kn.gov.ng,
+katsina,wp_media,https://katsinastate.gov.ng,
+zamfara,wp_media,https://zamfara.gov.ng,
+kogi,wp_media,https://kogistate.gov.ng,
+niger,wp_media,https://nogp.nigerstate.gov.ng,https://nogp.nigerstate.gov.ng/wp-content/uploads/NIGER-STATE-BUDGET-PERFORMANCE-REPORT-SECOND-QUARTER-2026-1.pdf
+sokoto,wp_media,https://sokotostate.gov.ng,
+borno,page,https://pfm.bo.gov.ng/budgets/,https://pfm.bo.gov.ng/wp-content/uploads/2026/04/Borno-State-Budget-Implementation-Report-Quarter-Q1-2026.pdf
+enugu,page,https://mbp.en.gov.ng/bdocuments/,https://mbp.en.gov.ng/wp-content/uploads/BUDGET-IMPLEMENTATION-REPORT-QUARTER-1-2026.pdf
+ekiti,seed,https://ekitistate.gov.ng,https://ekitistate.gov.ng/wp-content/uploads/2026/Ekiti_State_Q1_2026_BIR_Publication.pdf|https://ekitistate.gov.ng/wp-content/uploads/2026/Ekiti_State_Q2_2026.pdf
+kwara,seed,https://kwarastate.gov.ng,https://kwarastate.gov.ng/wp-content/uploads/Kwara-State-Government-Budget-Implementation-Report-Q1-2026.pdf|https://kwarastate.gov.ng/wp-content/uploads/Kwara-State-2026-Q2-BIR.pdf

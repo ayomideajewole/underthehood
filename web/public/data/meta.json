@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-02T13:17:31+00:00",
+ "generated_at": "2026-11-04T13:27:25+00:00",
  "coverage": {
   "faac": {
    "from": "2024-01",
@@ -43,6 +43,12 @@
    "name": "NPC population projections (2022) via OCHA HDX COD-PS",
    "url": "https://data.humdata.org/dataset/cod-ps-nga",
    "covers": "State population for per-capita figures"
+  },
+  {
+   "id": "bir",
+   "name": "State Budget Implementation Reports (pilot states), from each state's own website",
+   "url": "",
+   "covers": "Quarterly actual personnel (wage bill), overhead and capital spending vs approved budget"
   },
   {
    "id": "grid3",

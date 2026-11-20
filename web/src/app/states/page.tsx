@@ -20,8 +20,9 @@ export default function StatesIndex() {
               <Link key={s.id} href={`/state/${s.id}/`} className="card" style={{ color: "inherit", textDecoration: "none" }}>
                 <h3>{s.name}</h3>
                 <div className="small muted">{s.lga_count} {s.id === "fct" ? "area councils" : "LGAs"}</div>
-                <div className="small" style={{ marginTop: 8 }}>
-                  {s.id !== "fct" && <>FAAC 12m <strong>{naira(s.metrics.faac_12m)}</strong> · </>}
+                <div className="small muted" style={{ marginTop: 8 }}>Past year</div>
+                <div className="small">
+                  {s.id !== "fct" && <>FAAC <strong>{naira(s.metrics.faac_12m)}</strong> · </>}
                   Councils <strong>{naira(s.metrics.lga_faac_12m)}</strong>
                 </div>
                 <div className="small muted">

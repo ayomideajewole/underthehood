@@ -7,6 +7,7 @@ Discovery uses each agency's own machine-readable listing:
   OAGF  - WordPress media API (every FAAC disbursement PDF ever uploaded)
   DMO   - RSS feeds for sub-national and total public debt
   NBS   - microdata catalog 170 (IGR workbook, replaced when a newer year appears)
+  BIR   - each pilot state's own site, per data/reference/state_budget_sources.csv
 """
 import json
 import re
@@ -18,7 +19,7 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
-UA = {"User-Agent": "Mozilla/5.0 (compatible; UnderTheHood/0.1; civic fiscal transparency)"}
+UA = {"User-Agent": "Mozilla/5.0 (compatible; StateOf/0.1; civic fiscal transparency)"}
 OAGF_MEDIA = "https://oagf.gov.ng/wp-json/wp/v2/media?search=Disbursement&per_page=100&page={p}&_fields=source_url,date"
 DMO_FEEDS = [
     "https://www.dmo.gov.ng/debt-profile/sub-national-debts?format=rss",
@@ -92,6 +93,67 @@ def fetch_nbs():
                     (out / Path(n).name).write_bytes(z.read(n))
 
 
+BIR_SINCE = 2025
+_BIR_NAME = re.compile(r"(bir|bpr|implement|performance|quarter|q[1-4])", re.I)
+# Same sites also host audit reports, court statistics, LG accounts and old split capital/recurrent files.
+_BIR_SKIP = re.compile(r"(audit|court|sltr|council|local.?gov|\blgs?\b|-lg-|citizi?en|town.?hall|capital-bpr|recurrent-bpr|"
+                       r"approved|proposed|proposal|estimate)", re.I)
+
+
+def _bir_candidates(row):
+    """PDF links for one state's Budget Implementation Reports, restricted to its own domain."""
+    from urllib.parse import urljoin, urlparse
+    base = urlparse(row["url"]).netloc.removeprefix("www.")
+    seeds = [u for u in row["seed_urls"].split("|") if u]
+    urls = set(seeds)
+    if row["method"] == "wp_media":
+        for term in ("implementation", "performance", "BIR", "BPR", "budget"):
+            r = requests.get(f"{row['url'].rstrip('/')}/wp-json/wp/v2/media", headers=UA, timeout=60,
+                             params={"search": term, "per_page": 100, "_fields": "source_url"})
+            if r.ok and isinstance(r.json(), list):
+                urls.update(m["source_url"] for m in r.json())
+    elif row["method"] == "page":
+        html = get(row["url"]).text
+        urls.update(urljoin(row["url"], h) for h in re.findall(r'href="([^"]+\.pdf)"', html, re.I))
+    keep = []
+    for u in urls:
+        name = Path(urlparse(u).path).name
+        year = re.search(r"(20\d\d)", u)
+        if (urlparse(u).netloc.removeprefix("www.").endswith(base) and name.lower().endswith(".pdf")
+                and _BIR_NAME.search(name) and not _BIR_SKIP.search(name)
+                and year and int(year.group(1)) >= BIR_SINCE):
+            keep.append(u)
+    # Hand-listed seed URLs are always kept: some reports have uninformative file names.
+    return sorted(set(keep) | set(seeds))
+
+
+def fetch_bir():
+    import csv
+    with open(ROOT / "data" / "reference" / "state_budget_sources.csv") as fh:
+        rows = list(csv.DictReader(fh))
+    for row in rows:
+        try:
+            urls = _bir_candidates(row)
+        except requests.RequestException as e:
+            print(f"bir {row['state']}: discovery failed: {e}")
+            urls = [u for u in row["seed_urls"].split("|") if u]
+        folder = RAW / "bir" / row["state"]
+        manifest_file = folder / "manifest.json"
+        manifest = json.loads(manifest_file.read_text()) if manifest_file.exists() else {}
+        for u in urls:
+            dest = folder / Path(u.split("?")[0]).name
+            try:
+                save(u, dest)
+            except requests.RequestException as e:
+                print(f"bir {row['state']}: download failed {u}: {e}")
+                continue
+            if dest.exists():
+                manifest[dest.name] = u
+        folder.mkdir(parents=True, exist_ok=True)
+        manifest_file.write_text(json.dumps(manifest, indent=1))
+        print(f"bir {row['state']}: {len(manifest)} reports")
+
+
 def fetch_news():
     sys.path.insert(0, str(ROOT / "pipeline"))
     sys.path.insert(0, str(ROOT / "pipeline" / "sources"))
@@ -112,7 +174,7 @@ def fetch_news():
 
 
 if __name__ == "__main__":
-    for name, fn in [("oagf", fetch_oagf), ("dmo", fetch_dmo), ("nbs", fetch_nbs)]:
+    for name, fn in [("oagf", fetch_oagf), ("dmo", fetch_dmo), ("nbs", fetch_nbs), ("bir", fetch_bir)]:
         try:
             fn()
         except requests.RequestException as e:  # one agency being down must not block the rest

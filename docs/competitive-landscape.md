@@ -10,7 +10,7 @@
 | **Planned FG LG transparency portal** (Finance Ministry) | Proposed central portal for LG allocations, budgets, audited accounts | Would carry official weight | Announced, not live. If it launches, we should consume it, not compete with it. |
 | **SERAP** | Litigation/FOI demanding governors account for FAAC | Legal pressure | Needs ready evidence — a natural partner and user. |
 
-## Where Under The Hood is different
+## Where StateOf is different
 1. **One place, three tiers, every month.** FG vs states vs LGs, per state and per council, refreshed when OAGF publishes — not annual.
 2. **Deductions at source.** Shows gross vs what actually arrived, and how much went straight to external-debt service. Nobody else surfaces this per state per month.
 3. **Revenue + debt + allocation together.** FAAC dependence and debt-to-revenue in one view per state.

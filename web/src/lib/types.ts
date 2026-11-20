@@ -69,6 +69,34 @@ export type StateData = {
     domestic: { as_at: string; naira: number; source: string }[];
     external: { as_at: string; usd: number; naira: number | null; usd_ngn: number | null; source: string }[];
   };
+  spending: {
+    tracked: boolean;
+    reports: { period: string; source: string | null; notes: string[]; unreadable: boolean; rows: Record<string, BirRow> }[];
+    latest: SpendingLatest | null;
+  };
+};
+
+export type BirRow = { approved: number | null; revised: number | null; quarter: number; ytd: number };
+
+export type SpendingLatest = {
+  period: string;
+  months: number;
+  source: string | null;
+  notes: string[];
+  personnel_ytd: number | null;
+  personnel_budget: number | null;
+  personnel_budget_used: number | null;
+  personnel_share_of_spend: number | null;
+  personnel_vs_faac: number | null;
+  overhead_ytd: number | null;
+  capital_ytd: number | null;
+  capital_budget: number | null;
+  capital_budget_used: number | null;
+  total_spend_ytd: number | null;
+  total_budget: number | null;
+  budget_used: number | null;
+  faac_ytd: number | null;
+  igr_ytd: number | null;
 };
 
 export type Lga = {
@@ -119,6 +147,7 @@ export type National = {
     source: string | null;
   }[];
   new_vat_law_from: string;
+  spending_pilot: string[];
   population: number;
   last12: string[];
 };

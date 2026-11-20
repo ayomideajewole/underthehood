@@ -45,27 +45,27 @@ export default function Home() {
       <section className="hero">
         <div className="eyebrow">Federation Account · {month(nat.last12[0])} – {month(nat.last12[nat.last12.length - 1])}</div>
         <p className="headline">
-          {naira(st + lg)} went to states and local governments in 12 months — {pct((st + lg) / total)} of all shared revenue. Click your state to see where it went.
+<span className="hl">{naira(st + lg)}</span> went to states and local governments in 12 months. Tap your state to see where it went.
         </p>
-        <div className="split" style={{ margin: "6px 0 4px", height: 10 }} role="img" aria-label={`Federal ${pct(fg / total)}, states ${pct(st / total)}, local governments ${pct(lg / total)}`}>
+        <div className="split" style={{ margin: "4px 0 2px", height: 8 }} role="img" aria-label={`Federal ${pct(fg / total)}, states ${pct(st / total)}, local governments ${pct(lg / total)}`}>
           <div style={{ width: `${(fg / total) * 100}%`, background: "var(--series-1)" }} />
           <div style={{ width: `${(st / total) * 100}%`, background: "var(--series-2)" }} />
           <div style={{ width: `${(lg / total) * 100}%`, background: "var(--series-3)" }} />
         </div>
-        <div className="legend" style={{ margin: "2px 0 10px", fontSize: "0.78rem" }}>
+        <div className="legend" style={{ margin: "2px 0 8px", fontSize: "0.78rem" }}>
           <span><span className="sw" style={{ background: "var(--series-1)" }} />Federal {naira(fg)} · {pct(fg / total)}</span>
           <span><span className="sw" style={{ background: "var(--series-2)" }} />36 states {naira(st)} · {pct(st / total)}</span>
           <span><span className="sw" style={{ background: "var(--series-3)" }} />774 LGs {naira(lg)} · {pct(lg / total)}</span>
         </div>
-        <div className="kpis">
-          <div className="kpi"><span className="label">Extra federal transfers to states</span><span className="value">{naira(extra)}</span><span className="note">12m, on top of FAAC</span></div>
-          <div className="kpi"><span className="label">States ≥70% FAAC-dependent</span><span className="value">{dep70} of 36</span><span className="note">{year}, FAAC ÷ (FAAC + own revenue)</span></div>
-          <div className="kpi"><span className="label">States &amp; FCT debt</span><span className="value">{naira(subDebt)}</span><span className="note">{quarter(debt.as_at)} · <Link href="/debt/">see debt</Link></span></div>
-          <div className="kpi"><span className="label">To LG councils (12m, net)</span><span className="value">{naira(states.reduce((a, s) => a + (s.metrics.lga_faac_12m ?? 0), 0))}</span><span className="note">Few publish budgets</span></div>
-        </div>
+        <dl className="stat-strip">
+          <div><dt>≥70% FAAC-dependent</dt><dd>{dep70} of 36 states</dd><span className="note">{year}</span></div>
+          <div><dt>States &amp; FCT debt</dt><dd>{naira(subDebt)}</dd><span className="note">{quarter(debt.as_at)} · <Link href="/debt/">see debt</Link></span></div>
+          <div><dt>To LG councils, net</dt><dd>{naira(states.reduce((a, s) => a + (s.metrics.lga_faac_12m ?? 0), 0))}</dd><span className="note">Past year · few publish budgets</span></div>
+          <div><dt>Extra federal transfers</dt><dd>{naira(extra)}</dd><span className="note">Past year, on top of FAAC</span></div>
+        </dl>
       </section>
 
-      <section className="section">
+      <section className="section-tight">
         <MapExplorer rows={rows} year={year} />
       </section>
 
@@ -86,7 +86,7 @@ export default function Home() {
                   ]}
                   format="naira0"
                   height={220}
-                  note={<>Month = when FAAC shared it. Source: <a href="https://oagf.gov.ng/publications/faac-report/">OAGF</a>.</>}
+                  note="Month = when FAAC shared it. Source: OAGF."
                 />
               ),
             },
@@ -100,7 +100,7 @@ export default function Home() {
                   <NewsList items={getNews().slice(0, 8)} showStates />
                   {meta.qa.length > 0 && (
                     <p className="small muted" style={{ marginTop: 8 }}>
-                      {meta.qa.length} inconsistenc{meta.qa.length === 1 ? "y" : "ies"} found inside official documents — <Link href="/data/#integrity">integrity log</Link>.
+                      {meta.qa.length} inconsistenc{meta.qa.length === 1 ? "y" : "ies"} found inside official documents, noted on the affected state pages.
                     </p>
                   )}
                 </>

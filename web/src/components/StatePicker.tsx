@@ -28,8 +28,7 @@ export default function StatePicker({ states }: { states: { id: string; name: st
   }, [stateId]);
 
   return (
-    <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-      <span className="muted small">Go to</span>
+    <div className="picker">
       <select
         aria-label="Go to a state"
         value={stateId}
@@ -46,6 +45,7 @@ export default function StatePicker({ states }: { states: { id: string; name: st
       </select>
       {stateId && lgas.length > 0 && (
         <select
+          className="picker-lga"
           aria-label="Go to a local government"
           value={lgaId}
           onChange={(e) => router.push(e.target.value ? `/state/${stateId}/lga/${e.target.value}/` : `/state/${stateId}/`)}

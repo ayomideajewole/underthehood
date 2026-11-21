@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ChoroplethMap from "./ChoroplethMap";
 import Sparkline from "./Sparkline";
 import { naira, pct } from "@/lib/format";
@@ -59,6 +59,28 @@ export default function MapExplorer({ rows, year }: { rows: ExplorerRow[]; year:
   );
   const rankOf = (id: string) => byMetric.findIndex((r) => r.id === id) + 1;
   const focus = rows.find((r) => r.id === (hover ?? picked));
+  const panel = useRef<HTMLElement>(null);
+
+  // On phones the picked state opens as a sheet; a tap anywhere outside it (other than on another
+  // state, which switches the sheet) closes it. Taps only: a scroll that starts outside doesn't.
+  useEffect(() => {
+    if (!picked) return;
+    let start: { x: number; y: number } | null = null;
+    const down = (e: PointerEvent) => {
+      const t = e.target as Element;
+      start = panel.current?.contains(t) || t.closest(".map path") ? null : { x: e.clientX, y: e.clientY };
+    };
+    const up = (e: PointerEvent) => {
+      if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 10) setPicked(null);
+      start = null;
+    };
+    document.addEventListener("pointerdown", down);
+    document.addEventListener("pointerup", up);
+    return () => {
+      document.removeEventListener("pointerdown", down);
+      document.removeEventListener("pointerup", up);
+    };
+  }, [picked]);
 
   return (
     <div>
@@ -119,7 +141,7 @@ export default function MapExplorer({ rows, year }: { rows: ExplorerRow[]; year:
           )}
         </div>
 
-        <aside className={`card panel${picked && (!hover || hover === picked) ? " is-sheet" : ""}`} aria-live="polite">
+        <aside ref={panel} className={`card panel${picked && (!hover || hover === picked) ? " is-sheet" : ""}`} aria-live="polite">
           {focus ? (
             <>
               {picked && (!hover || hover === picked) && (

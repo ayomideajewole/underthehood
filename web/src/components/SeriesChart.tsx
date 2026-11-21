@@ -37,6 +37,13 @@ export default function SeriesChart({ labels, series, kind = "stacked", height =
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // A finger lifting doesn't end the reading, so a touch tooltip stays until the reader taps elsewhere.
+  useEffect(() => {
+    if (hover === null) return;
+    const off = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setHover(null);
+    document.addEventListener("pointerdown", off);
+    return () => document.removeEventListener("pointerdown", off);
+  }, [hover]);
   const H = height;
   const iw = W - PAD.left - PAD.right;
   const ih = H - PAD.top - PAD.bottom;
@@ -78,7 +85,9 @@ export default function SeriesChart({ labels, series, kind = "stacked", height =
         </div>
       )}
       {!showTable && (
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
+        // pan-y: a sideways drag scrubs the bars; Chrome on Android otherwise takes it as a scroll and cancels
+        // it. Set on the <svg>, since Chrome ignores touch-action on shapes inside it.
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} style={{ touchAction: "pan-y" }}>
           <g className="grid">
             {ticks.map((t, i) => (
               <g key={i}>
@@ -140,8 +149,9 @@ export default function SeriesChart({ labels, series, kind = "stacked", height =
             width={iw}
             height={ih}
             fill="transparent"
+            onPointerDown={onMove}
             onPointerMove={onMove}
-            onPointerLeave={() => setHover(null)}
+            onPointerLeave={(e) => e.pointerType === "mouse" && setHover(null)}
           />
         </svg>
       )}

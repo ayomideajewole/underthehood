@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "pipeline" / "sources"))
 
 from common import STATES, slug  # noqa: E402
 import bir  # noqa: E402
+import bir_ocr  # noqa: E402
 import dmo  # noqa: E402
 import geo  # noqa: E402
 import nbs  # noqa: E402
@@ -186,6 +187,29 @@ def revenue_mix(months):
 
 
 BIR_NOTES = {}  # state -> what we found when its reports can't be read (from the sources list)
+OCR_PENDING = []  # picture tables waiting for a Mac to read them (see bir_ocr)
+
+
+def ocr_bir(sid, f, r):
+    """A report whose summary table is a picture, read by OCR. Cached like a parse, but only made
+    where macOS Vision exists; elsewhere the report waits (OCR_PENDING) rather than caching a miss."""
+    key = CACHE / "bir_ocr" / sid / (f.name + ".json")
+    stamp = hashlib.sha256(f.read_bytes()).hexdigest()
+    if key.exists() and json.loads(key.read_text()).get("_stamp") == stamp:
+        data = json.loads(key.read_text())["data"]
+    elif bir_ocr.available():
+        import pdfplumber
+        with pdfplumber.open(f) as pdf:
+            rows, has_revised, notes, period = bir_ocr.read_table(pdf.pages[r["page"] - 1])
+        year, quarter = period or (r["year"], r["quarter"])
+        data = {"year": year, "quarter": quarter, "has_revised": has_revised, "page": r["page"], "rows": rows,
+                "notes": ["read by OCR; each row checked against its printed balance"] + notes}
+        key.parent.mkdir(parents=True, exist_ok=True)
+        key.write_text(json.dumps({"_stamp": stamp, "data": data}))
+    else:
+        OCR_PENDING.append(f"{sid}/{f.name}")
+        return r
+    return data if "personnel" in data["rows"] else r
 
 
 def load_bir():
@@ -202,6 +226,8 @@ def load_bir():
         by_period = {}
         for f in sorted(folder.glob("*.pdf")):
             r = cached(f"bir/{sid}", f, bir.parse_pdf)  # per state: OpenStates copies share file names
+            if r and r.get("unreadable") == "image":
+                r = ocr_bir(sid, f, r)
             if not r or not r.get("year") or not r.get("quarter"):
                 continue
             if r.get("unreadable") and (r["year"], r["quarter"]) in by_period:
@@ -484,6 +510,8 @@ def build():
     (OUT / "news.json").write_text(news_file.read_text() if news_file.exists() else "[]")
     geo.build(REF, OUT, {sid: [l["name"] for l in json.loads((OUT / "lgas" / f"{sid}.json").read_text())["lgas"]] for sid, *_ in STATES})
     write_data_notes(states_out, qa)
+    # Read by the refresh workflow to decide whether to start a macOS runner for OCR.
+    (RAW / "ocr_pending.json").write_text(json.dumps(OCR_PENDING))
     print(f"months={len(months)} states={len(states_out)} lgas={len(lga_index)} qa_flags={len(qa)}")
 
 

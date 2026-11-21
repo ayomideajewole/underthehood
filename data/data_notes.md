@@ -17,7 +17,8 @@ Written by pipeline/build.py on every run. Not shown on the site.
 ## Benue
 
 - 2025-Q2: personnel: original budget garbled in the PDF; derived as recurrent_expenditure minus other_recurrent (https://planning.benuestate.gov.ng/wp-content/uploads/2025/11/Benue-State-2025-Q2-BIR.pdf)
-- 2026-Q2: summary table is an image in the PDF (needs OCR) (https://planning.benuestate.gov.ng/wp-content/uploads/2026/07/Benue-State-2026-Q2-BPR-Publication-Report.pdf)
+- 2026-Q2: read by OCR; each row checked against its printed balance (https://planning.benuestate.gov.ng/wp-content/uploads/2026/07/Benue-State-2026-Q2-BPR-Publication-Report.pdf)
+- 2026-Q2: capital: quarter figure not recognised; derived from the table's own sum (https://planning.benuestate.gov.ng/wp-content/uploads/2026/07/Benue-State-2026-Q2-BPR-Publication-Report.pdf)
 
 ## Cross River
 
@@ -29,16 +30,16 @@ Written by pipeline/build.py on every run. Not shown on the site.
 
 ## Delta
 
-- 2026-Q2: summary table is an image in the PDF (needs OCR) (https://s3.eu-west-2.amazonaws.com/openstates.ng.storage/documents/dataset_DELTA%20STATE%20SECOND%20QUARTER%20BUDGET%20IMPLEMENTATION%20REPORT%20FOR%20THE%20YEAR%202026.pdf)
-- 2026-Q3: summary table is an image in the PDF (needs OCR) (https://s3.eu-west-2.amazonaws.com/openstates.ng.storage/documents/dataset_DELTA%20STATE%20THIRD%20QUARTER%20BUDGET%20IMPLEMENTATION%20REPORT%20FOR%20THE%20YEAR%202026.pdf)
+- 2026-Q2: read by OCR; each row checked against its printed balance (https://deltastate.gov.ng/wp-content/uploads/2026/07/DELTA-STATE-2ND-QUARTER-2026-BUDGET-PERFORMANCE-REPORT_FINAL.pdf)
+- 2026-Q3: read by OCR; each row checked against its printed balance (https://deltastate.gov.ng/wp-content/uploads/2026/10/BIR3-C-BPR-3RD-QTR-Publication-Template-WL-SEPT-2026-Final.pdf)
 
 ## Edo
 
-- 2025-Q3: summary table is an image in the PDF (needs OCR) (https://edostate.gov.ng/wp-content/uploads/2025/10/Edo-State-FY-2025-BIR-Quarter-3.pdf)
+- 2025-Q3: read by OCR; each row checked against its printed balance (https://edostate.gov.ng/wp-content/uploads/2025/10/Edo-State-FY-2025-BIR-Quarter-3.pdf)
 
 ## Ekiti
 
-- 2025-Q2: summary table is an image in the PDF (needs OCR) (https://s3.eu-west-2.amazonaws.com/openstates.ng.storage/documents/dataset_EKITI%20STATE%20SECOND%20QUARTER%20BUDGET%20IMPLEMENTATION%20REPORT%20FOR%20THE%20YEAR%202025.pdf)
+- 2025-Q2: read by OCR; each row checked against its printed balance (https://s3.eu-west-2.amazonaws.com/openstates.ng.storage/documents/dataset_EKITI%20STATE%20SECOND%20QUARTER%20BUDGET%20IMPLEMENTATION%20REPORT%20FOR%20THE%20YEAR%202025.pdf)
 - 2025-Q4: personnel: original budget garbled in the PDF; derived as recurrent_expenditure minus other_recurrent (https://s3.eu-west-2.amazonaws.com/openstates.ng.storage/documents/dataset_EKITI%20STATE%20FOURTH%20QUARTER%20BUDGET%20IMPLEMENTATION%20REPORT%20FOR%20THE%20YEAR%202025.pdf)
 
 ## Enugu
@@ -94,6 +95,8 @@ Written by pipeline/build.py on every run. Not shown on the site.
 
 ## Lagos
 
+- 2025-Q1: read by OCR; each row checked against its printed balance (https://lagosmepb.org/wp-content/uploads/Y2025-Lagos-State-Budget-Implementation-Report-Q1-N3_compressed.pdf)
+- 2025-Q1: overhead: OCR row did not balance (budget - used != balance); left out (https://lagosmepb.org/wp-content/uploads/Y2025-Lagos-State-Budget-Implementation-Report-Q1-N3_compressed.pdf)
 - 2025-Q2: other_recurrent: original budget garbled in the PDF; derived as overhead plus other (2203-2209) (https://lagosmepb.org/wp-content/uploads/LAGOS-STATE-Y2025-BUDGET-IMPLEMENTATION-REPORT-Q2.pdf)
 - 2025-Q2: personnel: original budget garbled in the PDF; derived as recurrent_expenditure minus other_recurrent (https://lagosmepb.org/wp-content/uploads/LAGOS-STATE-Y2025-BUDGET-IMPLEMENTATION-REPORT-Q2.pdf)
 - 2025-Q3: other_recurrent: budget figure unreadable in the PDF (https://lagosmepb.org/wp-content/uploads/LAGOS_Y2025_Q3_BIR-3.1_Publication.pdf)
@@ -106,7 +109,7 @@ Written by pipeline/build.py on every run. Not shown on the site.
 - 2025-Q2: other_recurrent: original budget garbled in the PDF; derived as overhead plus other (2203-2209) (https://s3.eu-west-2.amazonaws.com/openstates.ng.storage/documents/dataset_OYO%20STATE%20SECOND%20QUARTER%20BUDGET%20IMPLEMENTATION%20REPORT%20FOR%20THE%20YEAR%202025.pdf)
 - 2025-Q2: faac: budget figure unreadable in the PDF (https://s3.eu-west-2.amazonaws.com/openstates.ng.storage/documents/dataset_OYO%20STATE%20SECOND%20QUARTER%20BUDGET%20IMPLEMENTATION%20REPORT%20FOR%20THE%20YEAR%202025.pdf)
 - 2025-Q2: personnel: original budget garbled in the PDF; derived as recurrent_expenditure minus other_recurrent (https://s3.eu-west-2.amazonaws.com/openstates.ng.storage/documents/dataset_OYO%20STATE%20SECOND%20QUARTER%20BUDGET%20IMPLEMENTATION%20REPORT%20FOR%20THE%20YEAR%202025.pdf)
-- 2026-Q2: summary table is an image in the PDF (needs OCR) (https://budget.oyostate.gov.ng/wp-content/uploads/2026/07/OYO-STATE-BUDGET-PERFORMANCE-REPORT-FOR-YEAR-2026-SECOND-QUARTER.pdf)
+- 2026-Q2: read by OCR; each row checked against its printed balance (https://budget.oyostate.gov.ng/wp-content/uploads/2026/07/OYO-STATE-BUDGET-PERFORMANCE-REPORT-FOR-YEAR-2026-SECOND-QUARTER.pdf)
 
 ## Plateau
 
@@ -118,8 +121,8 @@ Written by pipeline/build.py on every run. Not shown on the site.
 
 ## Sokoto
 
-- 2025-Q1: summary table is an image in the PDF (needs OCR) (https://sokotostate.gov.ng/wp-content/uploads/2025/04/Sokoto-State-2025-Q1-BIR3-C-BPR-Publication-Template-WL-APRIL-2025-2CN_updated-CR.pdf)
-- 2025-Q2: summary table is an image in the PDF (needs OCR) (https://sokotostate.gov.ng/wp-content/uploads/2025/07/Sokoto-State-2025-Q2-BIRCN-CR-final.pdf)
+- 2025-Q1: read by OCR; each row checked against its printed balance (https://sokotostate.gov.ng/wp-content/uploads/2025/04/Sokoto-State-2025-Q1-BIR3-C-BPR-Publication-Template-WL-APRIL-2025-2CN_updated-CR.pdf)
+- 2025-Q2: read by OCR; each row checked against its printed balance (https://sokotostate.gov.ng/wp-content/uploads/2025/07/Sokoto-State-2025-Q2-BIRCN-CR-final.pdf)
 - 2025-Q3: personnel: original budget garbled in the PDF; derived as recurrent_expenditure minus other_recurrent (https://sokotostate.gov.ng/wp-content/uploads/2025/10/Sokoto-State-2025-Q3-BIRCN-CR-Final.pdf)
 - 2025-Q4: personnel: original budget garbled in the PDF; derived as recurrent_expenditure minus other_recurrent (https://sokotostate.gov.ng/wp-content/uploads/2026/01/Sokoto-State-2025-Q4-BIRCN-CR-Updated-final-Published.pdf)
 - 2026-Q3: personnel: original budget garbled in the PDF; derived as recurrent_expenditure minus other_recurrent (https://sokotostate.gov.ng/wp-content/uploads/2026/10/Sokoto-State-2026-Q3-BIR-WORD-REPORT-CN-CR.pdf)

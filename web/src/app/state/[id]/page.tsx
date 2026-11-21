@@ -234,7 +234,8 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
         </div>
       </div>
 
-      <section className="section grid grid-2" style={{ alignItems: "start" }}>
+      <div className="state-body">
+      <section className="section grid grid-2 map-ask" style={{ alignItems: "start" }}>
         <div className="card" style={{ padding: 10 }}>
           <div className="small muted" style={{ marginBottom: 4 }}>Tap a council on the map · allocation over the past year</div>
           <LgaSection state={id} mapOnly rows={lgas.map((l) => ({ id: l.id, name: l.name, total_12m: l.total_12m }))} />
@@ -254,7 +255,7 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
         </div>
       </section>
 
-      <section className="section card">
+      <section className="section card state-tabs">
         <Tabs
           tabs={[
             { id: "money-in", label: "Money in", content: moneyIn },
@@ -269,6 +270,7 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
           Population {num(m.population)} (NPC 2022 projection). Months are FAAC sharing months. Sources: OAGF, DMO, NBS.
         </p>
       </section>
+      </div>
     </>
   );
 }

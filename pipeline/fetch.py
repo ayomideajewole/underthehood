@@ -7,7 +7,7 @@ Discovery uses each agency's own machine-readable listing:
   OAGF  - WordPress media API (every FAAC disbursement PDF ever uploaded)
   DMO   - RSS feeds for sub-national and total public debt
   NBS   - microdata catalog 170 (IGR workbook, replaced when a newer year appears)
-  BIR   - each pilot state's own site, per data/reference/state_budget_sources.csv
+  BIR   - each state's own site and BudgIT's OpenStates archive, per data/reference/state_budget_sources.csv
 """
 import json
 import re
@@ -108,7 +108,7 @@ def _bir_candidates(row):
     urls = set(seeds)
     if row["method"] == "wp_media":
         for term in ("implementation", "performance", "BIR", "BPR", "budget"):
-            r = requests.get(f"{row['url'].rstrip('/')}/wp-json/wp/v2/media", headers=UA, timeout=60,
+            r = requests.get(f"{row['url'].rstrip('/')}/wp-json/wp/v2/media", headers=UA, timeout=30,
                              params={"search": term, "per_page": 100, "_fields": "source_url"})
             if r.ok and isinstance(r.json(), list):
                 urls.update(m["source_url"] for m in r.json())
@@ -135,13 +135,17 @@ _QUARTER_NAMES = {1: ("FIRST QUARTER", "QUARTER ONE"), 2: ("SECOND QUARTER", "QU
                   3: ("THIRD QUARTER", "QUARTER THREE"), 4: ("FOURTH QUARTER", "QUARTER FOUR")}
 
 
-def _openstates_candidates(name):
-    """{dest file name: url} for each quarter since BIR_SINCE that OpenStates holds for this state."""
+def _openstates_candidates(name, have):
+    """{dest file name: url} for each quarter since BIR_SINCE that OpenStates holds for this state,
+    skipping quarters already on disk (in `have`) and quarters that haven't ended yet."""
     from datetime import date
     from urllib.parse import quote
+    today = date.today()
     found = {}
-    for year in range(BIR_SINCE, date.today().year + 1):
+    for year in range(BIR_SINCE, today.year + 1):
         for q, spellings in _QUARTER_NAMES.items():
+            if f"openstates_{year}-Q{q}.pdf" in have or (year, q * 3) >= (today.year, today.month):
+                continue
             for s in spellings:
                 url = OPENSTATES + quote(f"{name} STATE {s} BUDGET IMPLEMENTATION REPORT FOR THE YEAR {year}.pdf")
                 try:
@@ -153,36 +157,43 @@ def _openstates_candidates(name):
     return found
 
 
+def _fetch_bir_state(row):
+    urls = []
+    if row["method"] != "none":
+        try:
+            urls = _bir_candidates(row)
+        except requests.RequestException as e:
+            print(f"bir {row['state']}: discovery failed: {e}")
+            urls = [u for u in row["seed_urls"].split("|") if u]
+    targets = {Path(u.split("?")[0]).name: u for u in urls}
+    folder = RAW / "bir" / row["state"]
+    if row.get("openstates"):
+        have = {f.name for f in folder.glob("*.pdf")} if folder.exists() else set()
+        targets.update(_openstates_candidates(row["openstates"], have))
+    manifest_file = folder / "manifest.json"
+    manifest = json.loads(manifest_file.read_text()) if manifest_file.exists() else {}
+    for name, u in targets.items():
+        dest = folder / name
+        try:
+            save(u, dest)
+        except requests.RequestException as e:
+            print(f"bir {row['state']}: download failed {u}: {e}")
+            continue
+        if dest.exists():
+            manifest[dest.name] = u
+    folder.mkdir(parents=True, exist_ok=True)
+    manifest_file.write_text(json.dumps(manifest, indent=1))
+    print(f"bir {row['state']}: {len(manifest)} reports")
+
+
 def fetch_bir():
     import csv
+    from concurrent.futures import ThreadPoolExecutor
     with open(ROOT / "data" / "reference" / "state_budget_sources.csv") as fh:
         rows = list(csv.DictReader(fh))
-    for row in rows:
-        urls = []
-        if row["method"] != "none":
-            try:
-                urls = _bir_candidates(row)
-            except requests.RequestException as e:
-                print(f"bir {row['state']}: discovery failed: {e}")
-                urls = [u for u in row["seed_urls"].split("|") if u]
-        targets = {Path(u.split("?")[0]).name: u for u in urls}
-        if row.get("openstates"):
-            targets.update(_openstates_candidates(row["openstates"]))
-        folder = RAW / "bir" / row["state"]
-        manifest_file = folder / "manifest.json"
-        manifest = json.loads(manifest_file.read_text()) if manifest_file.exists() else {}
-        for name, u in targets.items():
-            dest = folder / name
-            try:
-                save(u, dest)
-            except requests.RequestException as e:
-                print(f"bir {row['state']}: download failed {u}: {e}")
-                continue
-            if dest.exists():
-                manifest[dest.name] = u
-        folder.mkdir(parents=True, exist_ok=True)
-        manifest_file.write_text(json.dumps(manifest, indent=1))
-        print(f"bir {row['state']}: {len(manifest)} reports")
+    # Each state is a different server, so they can be checked side by side.
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        list(pool.map(_fetch_bir_state, rows))
 
 
 def fetch_news():

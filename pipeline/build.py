@@ -201,7 +201,7 @@ def load_bir():
         manifest = json.loads((folder / "manifest.json").read_text()) if (folder / "manifest.json").exists() else {}
         by_period = {}
         for f in sorted(folder.glob("*.pdf")):
-            r = cached("bir", f, bir.parse_pdf)
+            r = cached(f"bir/{sid}", f, bir.parse_pdf)  # per state: OpenStates copies share file names
             if not r or not r.get("year") or not r.get("quarter"):
                 continue
             if r.get("unreadable") and (r["year"], r["quarter"]) in by_period:

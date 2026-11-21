@@ -52,7 +52,10 @@ jobs:
 
       - run: pip install -r pipeline/requirements.txt
 
+      # A push only changes code, so it rebuilds from the cached documents; the daily run
+      # (or Run workflow) is what goes looking for new ones.
       - name: Fetch new documents and news
+        if: github.event_name != 'push'
         run: python pipeline/fetch.py
 
       - name: Build datasets

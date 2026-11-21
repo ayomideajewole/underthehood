@@ -4,6 +4,7 @@ import Link from "next/link";
 import "./globals.css";
 import { getMeta, getStates } from "@/lib/data";
 import { date } from "@/lib/format";
+import { SITE } from "@/lib/site";
 import StatePicker from "@/components/StatePicker";
 import { MenuButton, SiteNav } from "@/components/SiteNav";
 
@@ -11,9 +12,12 @@ import { MenuButton, SiteNav } from "@/components/SiteNav";
 const archivo = Archivo({ subsets: ["latin", "latin-ext"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   title: { default: "StateOf — Every government in Nigeria, in plain numbers", template: "%s · StateOf" },
   description:
     "What the federal government, 36 states, the FCT and 774 local governments receive, borrow and spend — straight from official OAGF, DMO and NBS records.",
+  openGraph: { siteName: "StateOf", type: "website", locale: "en_NG" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

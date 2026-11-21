@@ -1,0 +1,6 @@
+# Cloudflare Pages: link-preview images are built without a file extension (Next's
+# opengraph-image convention), so say what they are or WhatsApp and X may ignore them.
+/opengraph-image
+  Content-Type: image/png
+/state/*/opengraph-image
+  Content-Type: image/png

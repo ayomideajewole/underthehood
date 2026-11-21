@@ -28,19 +28,19 @@ export type ExplorerRow = {
 type MetricKey = "faac_12m" | "lga_faac_12m" | "faac_per_capita_12m" | "igr_year" | "igr_per_capita" | "vat_12m" | "faac_dependency" | "debt_total" | "debt_per_capita" | "debt_deductions_12m";
 
 const METRICS: { key: MetricKey; label: string; fmt: (v: number) => string; help: string }[] = [
-  { key: "faac_12m", label: "FAAC to state", fmt: (v) => naira(v), help: "Gross FAAC allocation to the state government, last 12 months (incl. 13% derivation)." },
-  { key: "lga_faac_12m", label: "FAAC to its LGs", fmt: (v) => naira(v), help: "Net allocation to all the state's local government councils, last 12 months." },
-  { key: "faac_per_capita_12m", label: "FAAC per resident", fmt: (v) => naira(v), help: "State FAAC over the past year ÷ NPC 2022 projected population. Population estimates are uncertain." },
+  { key: "faac_12m", label: "FAAC to state", fmt: (v) => naira(v), help: "Gross FAAC allocation to the state government, {period} (incl. 13% derivation)." },
+  { key: "lga_faac_12m", label: "FAAC to its LGs", fmt: (v) => naira(v), help: "Net allocation to all the state's local government councils, {period}." },
+  { key: "faac_per_capita_12m", label: "FAAC per resident", fmt: (v) => naira(v), help: "State FAAC, {period}, ÷ NPC 2022 projected population. Population estimates are uncertain." },
   { key: "igr_year", label: "Own revenue", fmt: (v) => naira(v), help: "Internally generated revenue (IGR), latest NBS year." },
   { key: "igr_per_capita", label: "Own revenue per resident", fmt: (v) => naira(v), help: "IGR ÷ NPC 2022 projected population." },
-  { key: "vat_12m", label: "VAT received", fmt: (v) => naira(v), help: "VAT paid to the state government in the last 12 months (states get 55% of the VAT pool since Jan 2026)." },
+  { key: "vat_12m", label: "VAT received", fmt: (v) => naira(v), help: "VAT paid to the state government, {period} (states get 55% of the VAT pool since Jan 2026)." },
   { key: "faac_dependency", label: "FAAC dependence", fmt: (v) => pct(v), help: "Share of (FAAC + IGR) that came from FAAC in the same year. Higher = more reliant on shared money." },
   { key: "debt_total", label: "Debt", fmt: (v) => naira(v), help: "DMO domestic + external debt (external at the CBN rate DMO used)." },
   { key: "debt_per_capita", label: "Debt per resident", fmt: (v) => naira(v), help: "Total debt ÷ NPC 2022 projected population." },
-  { key: "debt_deductions_12m", label: "Debt deducted at source", fmt: (v) => naira(v), help: "External-debt service deducted from FAAC before the state received it, last 12 months." },
+  { key: "debt_deductions_12m", label: "Debt deducted at source", fmt: (v) => naira(v), help: "External-debt service deducted from FAAC before the state received it, {period}." },
 ];
 
-export default function MapExplorer({ rows, year }: { rows: ExplorerRow[]; year: number }) {
+export default function MapExplorer({ rows, year, period }: { rows: ExplorerRow[]; year: number; period: string }) {
   const [metric, setMetric] = useState<MetricKey>("faac_12m");
   const [hover, setHover] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -96,7 +96,7 @@ export default function MapExplorer({ rows, year }: { rows: ExplorerRow[]; year:
       <div className="explorer">
         <div className="card" style={{ padding: 10 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
-            <span className="small muted">{m.help}{metric === "igr_year" || metric === "faac_dependency" || metric === "igr_per_capita" ? ` (${year})` : ""}</span>
+            <span className="small muted">{m.help.replace("{period}", period)}{metric === "igr_year" || metric === "faac_dependency" || metric === "igr_per_capita" ? ` (${year})` : ""}</span>
             <div className="seg" role="group" aria-label="View">
               <button aria-pressed={view === "map"} onClick={() => setView("map")}>Map</button>
               <button aria-pressed={view === "list"} onClick={() => setView("list")}>List</button>
@@ -158,9 +158,9 @@ export default function MapExplorer({ rows, year }: { rows: ExplorerRow[]; year:
               </div>
               <div className="rows">
                 {focus.id !== "fct" && (
-                  <div className="r"><span className="k">FAAC to state, past year</span><Sparkline values={focus.faac_spark} color="var(--series-2)" label="Monthly trend" /><span className="v">{naira(focus.faac_12m)}</span></div>
+                  <div className="r"><span className="k">FAAC to state, {period}</span><Sparkline values={focus.faac_spark} color="var(--series-2)" label="Monthly trend" /><span className="v">{naira(focus.faac_12m)}</span></div>
                 )}
-                <div className="r"><span className="k">Its {focus.lga_count} {focus.id === "fct" ? "councils" : "LGs"}, past year</span><Sparkline values={focus.lga_spark} color="var(--series-3)" label="Monthly trend" /><span className="v">{naira(focus.lga_faac_12m)}</span></div>
+                <div className="r"><span className="k">Its {focus.lga_count} {focus.id === "fct" ? "councils" : "LGs"}, {period}</span><Sparkline values={focus.lga_spark} color="var(--series-3)" label="Monthly trend" /><span className="v">{naira(focus.lga_faac_12m)}</span></div>
                 <div className="r"><span className="k">Own revenue ({year})</span><span /><span className="v">{naira(focus.igr_year)}</span></div>
                 {focus.vat_12m !== null && focus.faac_12m ? (
                   <div className="r"><span className="k">VAT share of its FAAC</span><span /><span className="v">{pct(focus.vat_12m / focus.faac_12m)}</span></div>

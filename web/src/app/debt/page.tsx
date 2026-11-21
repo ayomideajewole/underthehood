@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import SeriesChart from "@/components/SeriesChart";
-import { getNational, getStates } from "@/lib/data";
+import { faacWindow, getNational, getStates } from "@/lib/data";
 import { naira, pct, quarter } from "@/lib/format";
 
-export const metadata: Metadata = { title: "Public debt — federal vs states" };
+export const metadata: Metadata = { title: "Public debt — federal vs states", alternates: { canonical: "/debt/" } };
 
 export default function DebtPage() {
   const nat = getNational();
@@ -23,7 +23,7 @@ export default function DebtPage() {
       <p className="lede">
         Nigeria’s public debt stood at {naira(latest.total)} on {quarter(latest.as_at)}. States and the FCT account for {naira(sub)} of it ({pct(sub / latest.total)}).
         Federal debt dominates the total — but measured against what they earn, many states carry heavy loads, and {naira(ded)} of
-        external-debt service was deducted from state FAAC allocations at source in the last 12 months.
+        external-debt service was deducted from state FAAC allocations at source between {faacWindow().from} and {faacWindow().to}.
       </p>
 
       <section className="section card">

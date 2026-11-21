@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import SeriesChart from "@/components/SeriesChart";
 import NewsList from "@/components/NewsList";
 import ShareBox from "@/components/ShareBox";
-import { getLgas, getNational, getState, getStates, newsFor } from "@/lib/data";
+import { faacWindow, getLgas, getNational, getState, getStates, newsFor } from "@/lib/data";
 import { month, naira, pct } from "@/lib/format";
 
 export function generateStaticParams() {
@@ -18,7 +18,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   if (!s || !l) return {};
   return {
     title: `${l.name} LGA, ${s.name} — FAAC allocations`,
-    description: `${l.name} local government in ${s.name} was allocated ${naira(l.total_12m)} from the Federation Account in the last 12 months.`,
+    description: `${l.name} local government in ${s.name} was allocated ${naira(l.total_12m)} from the Federation Account between ${faacWindow().from} and ${faacWindow().to}.`,
+    alternates: { canonical: `/state/${s.id}/lga/${l.id}/` },
   };
 }
 
@@ -49,7 +50,7 @@ export default async function LgaPage({ params }: { params: Promise<{ id: string
 
       <section className="section grid grid-4">
         <div className="card stat">
-          <div className="label">Allocated · last 12 months</div>
+          <div className="label">Allocated · {faacWindow().label}</div>
           <div className="value">{naira(l.total_12m)}</div>
           <div className="note">About {naira(perMonth)} every month</div>
         </div>
@@ -61,7 +62,7 @@ export default async function LgaPage({ params }: { params: Promise<{ id: string
         <div className="card stat">
           <div className="label">Rank nationally</div>
           <div className="value">{natRank} of 774</div>
-          <div className="note">By net allocation over the past year</div>
+          <div className="note">By net allocation, {faacWindow().label}</div>
         </div>
         <div className="card stat">
           <div className="label">Allocated · last {monthly.length} months</div>
@@ -97,7 +98,7 @@ export default async function LgaPage({ params }: { params: Promise<{ id: string
             <li>Which roads, health centres, schools or boreholes were built or repaired in the last 12 months, and at what cost?</li>
             <li>How much goes to salaries and how much to capital projects?</li>
           </ol>
-          <ShareBox text={`${l.name} LGA (${s.name}) was allocated ${naira(l.total_12m)} in the last 12 months — about ${naira(perMonth)} a month. What has it delivered?`} />
+          <ShareBox text={`${l.name} LGA (${s.name}) was allocated ${naira(l.total_12m)} between ${faacWindow().from} and ${faacWindow().to}, about ${naira(perMonth)} a month. What has it delivered?`} />
         </div>
         <div className="card">
           <h2>News mentioning {l.name}</h2>

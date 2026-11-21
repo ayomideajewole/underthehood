@@ -1,5 +1,5 @@
 import SeriesChart from "./SeriesChart";
-import { getNational } from "@/lib/data";
+import { faacWindow, getNational } from "@/lib/data";
 import { month, naira, pct } from "@/lib/format";
 
 function load() {
@@ -26,7 +26,7 @@ export function RevenueSources() {
   return (
     <>
       <p className="summary-line">
-        It isn’t all oil. Of {naira(d.gross)} collected in 12 months, VAT was <strong>{pct(d.vat / d.gross)}</strong>, oil, gas &amp; minerals an
+        It isn’t all oil. Of {naira(d.gross)} collected between {faacWindow().from} and {faacWindow().to}, VAT was <strong>{pct(d.vat / d.gross)}</strong>, oil, gas &amp; minerals an
         estimated <strong>{pct(d.mineral / d.gross)}</strong>, and company tax, customs and other taxes <strong>{pct(d.otherStat / d.gross)}</strong>.
       </p>
       <SeriesChart
@@ -73,7 +73,7 @@ export function OffTheTop() {
         />
         <div>
           <table className="data">
-            <thead><tr><th>Largest set-asides, 12 months</th><th className="n">Amount</th></tr></thead>
+            <thead><tr><th>Largest set-asides, {faacWindow().label}</th><th className="n">Amount</th></tr></thead>
             <tbody>
               {top.map(([label, amt]) => (
                 <tr key={label}><td style={{ whiteSpace: "normal" }}>{label}</td><td className="n">{naira(amt)}</td></tr>

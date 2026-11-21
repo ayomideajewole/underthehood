@@ -30,6 +30,12 @@ export function month(m: string, short = false): string {
   return short ? `${MONTHS[+mm - 1]} ’${y.slice(2)}` : `${MONTHS[+mm - 1]} ${y}`;
 }
 
+/** ["2025-09", …, "2026-08"] -> "Sep 2025–Aug 2026" (or "Jan–Dec 2026" within one year). */
+export function span(months: string[]): string {
+  const [a, b] = [months[0], months[months.length - 1]];
+  return a.slice(0, 4) === b.slice(0, 4) ? `${MONTHS[+a.slice(5) - 1]}–${month(b)}` : `${month(a)}–${month(b)}`;
+}
+
 /** "2026-06-30" -> "30 Jun 2026" */
 export function date(d: string): string {
   const [y, m, day] = d.slice(0, 10).split("-");

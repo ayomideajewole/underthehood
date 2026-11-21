@@ -8,7 +8,8 @@ type Candidate = Question & { score: number };
 /** Questions a resident could put to their state government, picked from what stands out in its own numbers.
  * Each candidate fires only past a threshold and carries a severity score (1 = just over the line), so the
  * state's sharpest problems come first. The council question is always asked: it applies everywhere. */
-export function questionsFor(s: State, all: State[], max = 4): Question[] {
+/** `period` names the FAAC months behind the allocation figures, e.g. "Sep 2025–Aug 2026". */
+export function questionsFor(s: State, all: State[], period: string, max = 4): Question[] {
   const m = s.metrics;
   const isFct = s.id === "fct";
   const peers = all.filter((x) => x.id !== "fct");
@@ -62,7 +63,7 @@ export function questionsFor(s: State, all: State[], max = 4): Question[] {
     c.push({
       score: ded / 0.08,
       q: `${naira(m.debt_deductions_12m)}, ${pct(ded)} of our allocation, was taken before it reached us to repay old loans. Which loans are these, and when do the deductions end?`,
-      why: `Deducted at source by FAAC, last 12 months`,
+      why: `Deducted at source by FAAC, ${period}`,
     });
   }
 
@@ -102,7 +103,7 @@ export function questionsFor(s: State, all: State[], max = 4): Question[] {
   if (sp?.personnel_vs_faac != null && sp.personnel_vs_faac >= 0.35) {
     c.push({
       score: sp.personnel_vs_faac / 0.35,
-      q: `Salaries took the equivalent of ${pct(sp.personnel_vs_faac)} of FAAC. How many people are on the payroll, and when was it last audited?`,
+      q: `Salaries took the equivalent of ${pct(sp.personnel_vs_faac)} of what the state received from FAAC and other federal transfers. How many people are on the payroll, and when was it last audited?`,
       why: `From the state’s own budget implementation report`,
     });
   }
@@ -112,7 +113,7 @@ export function questionsFor(s: State, all: State[], max = 4): Question[] {
   // Fewer red flags than slots: fill with questions that hold for any state, most specific first.
   const fallbacks: (Question | null)[] = [
     !isFct && !sp
-      ? { q: `We got ${naira(m.faac_12m)} from FAAC in 12 months. Where is the budget performance report showing what it bought?`, why: "No quarterly spending report found yet" }
+      ? { q: `We got ${naira(m.faac_12m)} from FAAC in ${period}. Where is the budget performance report showing what it bought?`, why: "No quarterly spending report found yet" }
       : null,
     m.debt_total && !picked.some((x) => /loan|borrow/.test(x.q))
       ? { q: `What was each loan in the ${naira(m.debt_total)} debt for, and what has it delivered?`, why: "Debt Management Office figures" }
@@ -123,7 +124,7 @@ export function questionsFor(s: State, all: State[], max = 4): Question[] {
 
   picked.push({
     q: `Are all ${s.lga_count} ${isFct ? "area councils" : "councils"} paid directly, as the Supreme Court ordered in 2024, or through a joint account?`,
-    why: `${naira(m.lga_faac_12m)} was allocated to them in 12 months`,
+    why: `${naira(m.lga_faac_12m)} was allocated to them, ${period}`,
   });
   return picked;
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getStates } from "@/lib/data";
 import { naira, pct, ytdLabel } from "@/lib/format";
 
-export const metadata: Metadata = { title: "Spending & wage bills" };
+export const metadata: Metadata = { title: "Spending & wage bills", alternates: { canonical: "/spending/" } };
 
 export default function SpendingPage() {
   const states = getStates();
@@ -26,7 +26,7 @@ export default function SpendingPage() {
                 <th>Latest report</th>
                 <th className="n">Wage bill so far</th>
                 <th className="n">% of wage budget used</th>
-                <th className="n">Wage bill ÷ FAAC received</th>
+                <th className="n">Wage bill ÷ FAAC and other federal transfers</th>
                 <th className="n">Wage bill share of spending</th>
                 <th className="n">Capital budget used</th>
               </tr>
@@ -52,7 +52,7 @@ export default function SpendingPage() {
       </section>
       <p className="small muted" style={{ marginTop: 10, maxWidth: 820 }}>
         Reports are cumulative from January, so compare states on the same period. A budget on track would be ~25% used after Q1, ~50% after Q2 and
-        ~75% after Q3. “Wage bill ÷ FAAC” above 100% means salaries alone cost more than the state received from the Federation Account.
+        ~75% after Q3. “Wage bill ÷ FAAC and other federal transfers” above 100% means salaries alone cost more than everything the state received from Abuja.
       </p>
       {missing.length > 0 && (
         <p className="small muted" style={{ maxWidth: 820 }}>

@@ -1,11 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import SeriesChart from "@/components/SeriesChart";
 import MapExplorer, { type ExplorerRow } from "@/components/MapExplorer";
 import NewsList from "@/components/NewsList";
 import Tabs from "@/components/Tabs";
 import { OffTheTop, RevenueSources } from "@/components/RevenueMix";
-import { getLgas, getNational, getNews, getStates } from "@/lib/data";
+import { faacWindow, getLgas, getNational, getNews, getStates } from "@/lib/data";
 import { month, naira, pct, quarter } from "@/lib/format";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default function Home() {
   const nat = getNational();
@@ -20,6 +23,7 @@ export default function Home() {
   const debt = nat.debt_quarterly[nat.debt_quarterly.length - 1];
   const subDebt = debt.states_domestic + (debt.states_external ?? 0);
   const year = states[0].metrics.year;
+  const w = faacWindow();
   const dep70 = states.filter((s) => (s.metrics.faac_dependency ?? 0) >= 0.7).length;
 
   const rows: ExplorerRow[] = states.map((s) => {
@@ -44,7 +48,7 @@ export default function Home() {
       <section className="hero">
         <div className="eyebrow">Federation Account · {month(nat.last12[0])} – {month(nat.last12[nat.last12.length - 1])}</div>
         <p className="headline">
-<span className="hl">{naira(st + lg)}</span> went to states and local governments in 12 months. Tap your state to see where it went.
+<span className="hl">{naira(st + lg)}</span> went to states and local governments between {w.from} and {w.to}. Tap your state to see where it went.
         </p>
         <div className="split" style={{ margin: "4px 0 2px", height: 8 }} role="img" aria-label={`Federal ${pct(fg / total)}, states ${pct(st / total)}, local governments ${pct(lg / total)}`}>
           <div style={{ width: `${(fg / total) * 100}%`, background: "var(--series-1)" }} />
@@ -59,13 +63,13 @@ export default function Home() {
         <dl className="stat-strip">
           <div><dt>≥70% FAAC-dependent</dt><dd>{dep70} of 36 states</dd><span className="note">{year}</span></div>
           <div><dt>States &amp; FCT debt</dt><dd>{naira(subDebt)}</dd><span className="note">{quarter(debt.as_at)} · <Link href="/debt/">see debt</Link></span></div>
-          <div><dt>To LG councils, net</dt><dd>{naira(states.reduce((a, s) => a + (s.metrics.lga_faac_12m ?? 0), 0))}</dd><span className="note">Past year · few publish budgets</span></div>
-          <div><dt>Extra federal transfers</dt><dd>{naira(extra)}</dd><span className="note">Past year, on top of FAAC</span></div>
+          <div><dt>To LG councils, net</dt><dd>{naira(states.reduce((a, s) => a + (s.metrics.lga_faac_12m ?? 0), 0))}</dd><span className="note">{w.label} · few publish budgets</span></div>
+          <div><dt>Extra federal transfers</dt><dd>{naira(extra)}</dd><span className="note">{w.label}, on top of FAAC</span></div>
         </dl>
       </section>
 
       <section className="section-tight">
-        <MapExplorer rows={rows} year={year} />
+        <MapExplorer rows={rows} year={year} period={w.label} />
       </section>
 
       <section className="section card">

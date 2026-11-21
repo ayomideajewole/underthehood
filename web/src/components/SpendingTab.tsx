@@ -2,14 +2,50 @@ import SeriesChart from "./SeriesChart";
 import type { StateData } from "@/lib/types";
 import { naira, pct, ytdLabel } from "@/lib/format";
 
-const LINES: { key: string; label: string }[] = [
+type Line = { key: string; label: string };
+
+// Income and spending read differently ("expected / received" vs "budget / spent"), so they get separate tables.
+const MONEY_IN: Line[] = [
+  { key: "faac", label: "FAAC and other federal transfers" },
+  { key: "igr", label: "Own revenue (IGR)" },
+];
+const MONEY_OUT: Line[] = [
   { key: "personnel", label: "Personnel (salaries, wages, pensions)" },
   { key: "overhead", label: "Overheads (running costs)" },
   { key: "capital", label: "Capital projects" },
   { key: "total_expenditure", label: "Total spending" },
-  { key: "faac", label: "FAAC received" },
-  { key: "igr", label: "Own revenue (IGR) collected" },
 ];
+
+function YearTable({ title, lines, rows, cols }: {
+  title: string;
+  lines: Line[];
+  rows: Record<string, { approved: number | null; ytd: number }>;
+  cols: [string, string, string];
+}) {
+  const shown = lines.filter((l) => rows[l.key]);
+  if (!shown.length) return null;
+  return (
+    <div className="table-scroll" style={{ maxHeight: "none", marginBottom: 12 }}>
+    <table className="data">
+      <caption style={{ textAlign: "left", fontWeight: 600, padding: "4px 0 6px" }}>{title}</caption>
+      <thead><tr><th />{cols.map((c) => <th key={c} className="n" style={{ whiteSpace: "normal" }}>{c}</th>)}</tr></thead>
+      <tbody>
+        {shown.map((l) => {
+          const r = rows[l.key];
+          return (
+            <tr key={l.key}>
+              <td style={{ whiteSpace: "normal" }}>{l.label}</td>
+              <td className="n">{naira(r.approved)}</td>
+              <td className="n">{naira(r.ytd)}</td>
+              <td className="n">{r.approved ? pct(r.ytd / r.approved) : "—"}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+    </div>
+  );
+}
 
 /** What a state actually spent, from its own quarterly Budget Implementation Report. */
 export default function SpendingTab({ s }: { s: StateData }) {
@@ -38,29 +74,17 @@ export default function SpendingTab({ s }: { s: StateData }) {
         In {ytdLabel(L.period)}, {s.name} spent <strong>{naira(L.personnel_ytd)}</strong> on personnel
         {L.personnel_budget_used !== null ? ` (${pct(L.personnel_budget_used)} of the year’s ${naira(L.personnel_budget)} budget)` : ""}.
         That is {pct(L.personnel_share_of_spend)} of everything it spent
-        {L.personnel_vs_faac !== null ? `, and equal to ${pct(L.personnel_vs_faac)} of the FAAC it received` : ""}.
+        {L.personnel_vs_faac !== null ? `, and equal to ${pct(L.personnel_vs_faac)} of the FAAC and other federal transfers it received` : ""}.
         {L.capital_budget_used !== null ? ` Capital projects: ${naira(L.capital_ytd)} spent, ${pct(L.capital_budget_used)} of the ${naira(L.capital_budget)} capital budget.` : ""}
       </p>
       <div className="grid grid-2" style={{ alignItems: "start" }}>
         <div>
-          <table className="data">
-            <thead><tr><th>{ytdLabel(L.period)}</th><th className="n">Budget (year)</th><th className="n">Actual so far</th><th className="n">Used</th></tr></thead>
-            <tbody>
-              {LINES.filter((l) => latest.rows[l.key]).map((l) => {
-                const r = latest.rows[l.key];
-                return (
-                  <tr key={l.key}>
-                    <td style={{ whiteSpace: "normal" }}>{l.label}</td>
-                    <td className="n">{naira(r.approved)}</td>
-                    <td className="n">{naira(r.ytd)}</td>
-                    <td className="n">{r.approved ? pct(r.ytd / r.approved) : "—"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <p className="small muted" style={{ marginTop: 6 }}>
-            By the end of {endMonth}, a budget on track would be about {pct(L.months / 12)} used.{" "}
+          <YearTable title={`Money in · ${ytdLabel(L.period)}`} lines={MONEY_IN} rows={latest.rows}
+            cols={["Expected this year", "Received so far", "% received"]} />
+          <YearTable title={`Money out · ${ytdLabel(L.period)}`} lines={MONEY_OUT} rows={latest.rows}
+            cols={["Budget this year", "Spent so far", "% used"]} />
+          <p className="small muted" style={{ marginTop: 0 }}>
+            By the end of {endMonth}, a state on track would have received and spent about {pct(L.months / 12)} of its yearly figures.{" "}
             Source: {s.name}’s Budget Implementation Report, {ytdLabel(L.period)}.
           </p>
         </div>

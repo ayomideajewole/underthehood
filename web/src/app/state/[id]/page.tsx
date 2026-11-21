@@ -8,7 +8,7 @@ import ShareBox from "@/components/ShareBox";
 import Sparkline from "@/components/Sparkline";
 import Tabs from "@/components/Tabs";
 import SpendingTab from "@/components/SpendingTab";
-import { getLgas, getNational, getState, getStates, newsFor } from "@/lib/data";
+import { faacWindow, getLgas, getNational, getState, getStates, newsFor } from "@/lib/data";
 import { questionsFor } from "@/lib/questions";
 import { date, month, naira, num, pct, quarter, usd, ytdLabel } from "@/lib/format";
 
@@ -22,7 +22,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const m = s.metrics;
   return {
     title: `${s.name} — allocations, revenue & debt`,
-    description: `${s.name} received ${naira(m.faac_12m)} from FAAC in 12 months; its councils got ${naira(m.lga_faac_12m)}. Debt: ${naira(m.debt_total)}.`,
+    description: `${s.name} received ${naira(m.faac_12m)} from FAAC between ${faacWindow().from} and ${faacWindow().to}; its councils got ${naira(m.lga_faac_12m)}. Debt: ${naira(m.debt_total)}.`,
+    alternates: { canonical: `/state/${s.id}/` },
   };
 }
 
@@ -68,7 +69,7 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
   const share = (v: number | null) => (v !== null && m.faac_12m ? v / m.faac_12m : null);
   const news = newsFor(id, undefined, 15);
   const sp = s.spending.latest;
-  const questions = questionsFor(s, all);
+  const questions = questionsFor(s, all, faacWindow().label);
 
   const last12 = s.faac.filter((r) => nat.last12.includes(r.m));
   const councils = isFct ? "area councils" : "LGs";
@@ -117,7 +118,7 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
   const councilsTab = (
     <>
       <p className="summary-line">
-        {topLga && lowLga ? `${topLga.name} received the most (${naira(topLga.total_12m)}) and ${lowLga.name} the least (${naira(lowLga.total_12m)}) over 12 months. ` : ""}
+        {topLga && lowLga ? `${topLga.name} received the most (${naira(topLga.total_12m)}) and ${lowLga.name} the least (${naira(lowLga.total_12m)}), ${faacWindow().label}. ` : ""}
         Search or click a council for its monthly record.
       </p>
       <LgaSection state={id} rows={lgas.map((l) => ({ id: l.id, name: l.name, total_12m: l.total_12m }))} />
@@ -197,7 +198,7 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
         )}
       </div>
       <p className="summary-line" style={{ marginTop: 10 }}>
-        {!isFct && <>Got <strong>{naira(m.faac_12m)}</strong> from FAAC in 12 months{m.vat_12m && m.faac_12m ? ` (${pct(m.vat_12m / m.faac_12m)} of it VAT)` : ""}. </>}
+        {!isFct && <>Got <strong>{naira(m.faac_12m)}</strong> from FAAC between {faacWindow().from} and {faacWindow().to}{m.vat_12m && m.faac_12m ? ` (${pct(m.vat_12m / m.faac_12m)} of it VAT)` : ""}. </>}
         Its {s.lga_count} {councils} got <strong>{naira(m.lga_faac_12m)}</strong>. It raised <strong>{naira(m.igr_year)}</strong> itself in {m.year} and owes{" "}
         <strong>{naira(m.debt_total)}</strong>.
       </p>
@@ -205,13 +206,13 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
       <div className="kpis">
         {!isFct && (
           <div className="kpi">
-            <span className="label">FAAC to state · past year</span>
+            <span className="label">FAAC to state · {faacWindow().label}</span>
             <div className="row"><span className="value">{naira(m.faac_12m)}</span><Sparkline values={last12.map((r) => r.total_gross)} color="var(--series-2)" label="Monthly FAAC trend" /></div>
             <span className="note">#{rank("faac_12m")} of 36 · {naira(m.faac_per_capita_12m, 0)}/resident</span>
           </div>
         )}
         <div className="kpi">
-          <span className="label">To its {s.lga_count} {councils} · past year</span>
+          <span className="label">To its {s.lga_count} {councils} · {faacWindow().label}</span>
           <div className="row"><span className="value">{naira(m.lga_faac_12m)}</span><Sparkline values={s.lga_faac.filter((r) => nat.last12.includes(r.m)).map((r) => r.net)} color="var(--series-3)" label="Monthly council allocation trend" /></div>
           <span className="note">≈ {naira((m.lga_faac_12m ?? 0) / s.lga_count)} per council</span>
         </div>
@@ -224,7 +225,7 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
           <div className="kpi">
             <span className="label">Wage bill · {ytdLabel(sp.period)}</span>
             <div className="row"><span className="value">{naira(sp.personnel_ytd)}</span></div>
-            <span className="note">{pct(sp.personnel_share_of_spend)} of spending{sp.personnel_vs_faac !== null ? ` · = ${pct(sp.personnel_vs_faac)} of FAAC` : ""} · <a href="#spending">details</a></span>
+            <span className="note">{pct(sp.personnel_share_of_spend)} of spending{sp.personnel_vs_faac !== null ? ` · = ${pct(sp.personnel_vs_faac)} of federal transfers` : ""} · <a href="#spending">details</a></span>
           </div>
         )}
         <div className="kpi">
@@ -237,7 +238,7 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
       <div className="state-body">
       <section className="section grid grid-2 map-ask" style={{ alignItems: "start" }}>
         <div className="card" style={{ padding: 10 }}>
-          <div className="small muted" style={{ marginBottom: 4 }}>Tap a council on the map · allocation over the past year</div>
+          <div className="small muted" style={{ marginBottom: 4 }}>Tap a council on the map · allocation, {faacWindow().label}</div>
           <LgaSection state={id} mapOnly rows={lgas.map((l) => ({ id: l.id, name: l.name, total_12m: l.total_12m }))} />
         </div>
         <div className="ask compact">
@@ -251,7 +252,7 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
               </li>
             ))}
           </ol>
-          <ShareBox text={`${s.name} got ${naira(m.faac_12m)} from FAAC in 12 months and its councils got ${naira(m.lga_faac_12m)}. Where did it go?`} />
+          <ShareBox text={`${s.name} got ${naira(m.faac_12m)} from FAAC between ${faacWindow().from} and ${faacWindow().to}, and its councils got ${naira(m.lga_faac_12m)}. Where did it go?`} />
         </div>
       </section>
 

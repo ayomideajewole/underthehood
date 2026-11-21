@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getStates } from "@/lib/data";
+import { faacWindow, getStates } from "@/lib/data";
 import { naira, pct } from "@/lib/format";
 
-export const metadata: Metadata = { title: "All states and the FCT" };
+export const metadata: Metadata = { title: "All states and the FCT", alternates: { canonical: "/states/" } };
 
 export default function StatesIndex() {
   const states = getStates();
@@ -20,7 +20,7 @@ export default function StatesIndex() {
               <Link key={s.id} href={`/state/${s.id}/`} className="card" style={{ color: "inherit", textDecoration: "none" }}>
                 <h3>{s.name}</h3>
                 <div className="small muted">{s.lga_count} {s.id === "fct" ? "area councils" : "LGAs"}</div>
-                <div className="small muted" style={{ marginTop: 8 }}>Past year</div>
+                <div className="small muted" style={{ marginTop: 8 }}>{faacWindow().label}</div>
                 <div className="small">
                   {s.id !== "fct" && <>FAAC <strong>{naira(s.metrics.faac_12m)}</strong> · </>}
                   Councils <strong>{naira(s.metrics.lga_faac_12m)}</strong>

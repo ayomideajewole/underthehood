@@ -127,21 +127,52 @@ def _bir_candidates(row):
     return sorted(set(keep) | set(seeds))
 
 
+# BudgIT's OpenStates keeps copies of every state's reports under predictable names. Used for
+# states whose own sites can't be crawled (blocked, script-built pages); the state's own copy
+# of a quarter always wins at build time.
+OPENSTATES = "https://s3.eu-west-2.amazonaws.com/openstates.ng.storage/documents/dataset_"
+_QUARTER_NAMES = {1: ("FIRST QUARTER", "QUARTER ONE"), 2: ("SECOND QUARTER", "QUARTER TWO"),
+                  3: ("THIRD QUARTER", "QUARTER THREE"), 4: ("FOURTH QUARTER", "QUARTER FOUR")}
+
+
+def _openstates_candidates(name):
+    """{dest file name: url} for each quarter since BIR_SINCE that OpenStates holds for this state."""
+    from datetime import date
+    from urllib.parse import quote
+    found = {}
+    for year in range(BIR_SINCE, date.today().year + 1):
+        for q, spellings in _QUARTER_NAMES.items():
+            for s in spellings:
+                url = OPENSTATES + quote(f"{name} STATE {s} BUDGET IMPLEMENTATION REPORT FOR THE YEAR {year}.pdf")
+                try:
+                    if requests.head(url, headers=UA, timeout=30).status_code == 200:
+                        found[f"openstates_{year}-Q{q}.pdf"] = url
+                        break
+                except requests.RequestException:
+                    pass
+    return found
+
+
 def fetch_bir():
     import csv
     with open(ROOT / "data" / "reference" / "state_budget_sources.csv") as fh:
         rows = list(csv.DictReader(fh))
     for row in rows:
-        try:
-            urls = _bir_candidates(row)
-        except requests.RequestException as e:
-            print(f"bir {row['state']}: discovery failed: {e}")
-            urls = [u for u in row["seed_urls"].split("|") if u]
+        urls = []
+        if row["method"] != "none":
+            try:
+                urls = _bir_candidates(row)
+            except requests.RequestException as e:
+                print(f"bir {row['state']}: discovery failed: {e}")
+                urls = [u for u in row["seed_urls"].split("|") if u]
+        targets = {Path(u.split("?")[0]).name: u for u in urls}
+        if row.get("openstates"):
+            targets.update(_openstates_candidates(row["openstates"]))
         folder = RAW / "bir" / row["state"]
         manifest_file = folder / "manifest.json"
         manifest = json.loads(manifest_file.read_text()) if manifest_file.exists() else {}
-        for u in urls:
-            dest = folder / Path(u.split("?")[0]).name
+        for name, u in targets.items():
+            dest = folder / name
             try:
                 save(u, dest)
             except requests.RequestException as e:

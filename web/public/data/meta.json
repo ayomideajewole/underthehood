@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-20T13:55:38+00:00",
+ "generated_at": "2026-11-21T02:30:47+00:00",
  "coverage": {
   "faac": {
    "from": "2024-01",
@@ -46,7 +46,7 @@
   },
   {
    "id": "bir",
-   "name": "State Budget Implementation Reports (pilot states), from each state's own website",
+   "name": "State Budget Implementation Reports, from each state's own website or BudgIT's OpenStates archive of them",
    "url": "",
    "covers": "Quarterly actual personnel (wage bill), overhead and capital spending vs approved budget"
   },

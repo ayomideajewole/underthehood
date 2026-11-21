@@ -4,13 +4,12 @@ import MapExplorer, { type ExplorerRow } from "@/components/MapExplorer";
 import NewsList from "@/components/NewsList";
 import Tabs from "@/components/Tabs";
 import { OffTheTop, RevenueSources } from "@/components/RevenueMix";
-import { getLgas, getMeta, getNational, getNews, getStates } from "@/lib/data";
+import { getLgas, getNational, getNews, getStates } from "@/lib/data";
 import { month, naira, pct, quarter } from "@/lib/format";
 
 export default function Home() {
   const nat = getNational();
   const states = getStates();
-  const meta = getMeta();
   const last12 = nat.faac_monthly.filter((r) => nat.last12.includes(r.month));
   const sum = (f: (r: (typeof last12)[number]) => number) => last12.reduce((a, r) => a + f(r), 0);
   const fg = sum((r) => r.fgn ?? 0);
@@ -98,11 +97,6 @@ export default function Home() {
               content: (
                 <>
                   <NewsList items={getNews().slice(0, 8)} showStates />
-                  {meta.qa.length > 0 && (
-                    <p className="small muted" style={{ marginTop: 8 }}>
-                      {meta.qa.length} inconsistenc{meta.qa.length === 1 ? "y" : "ies"} found inside official documents, noted on the affected state pages.
-                    </p>
-                  )}
                 </>
               ),
             },

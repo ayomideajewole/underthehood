@@ -15,7 +15,7 @@ export default function SpendingPage() {
       <h1>What states actually spent</h1>
       <p className="lede">
         From each state’s own quarterly Budget Implementation Report: the wage bill (personnel), overheads and capital projects, against the budget
-        its House of Assembly approved. This is a pilot of {tracked.length} states; more are being added.
+        its House of Assembly approved.
       </p>
       <section className="section card" style={{ padding: 0 }}>
         <div className="table-scroll" style={{ maxHeight: "none" }}>
@@ -53,8 +53,12 @@ export default function SpendingPage() {
       <p className="small muted" style={{ marginTop: 10, maxWidth: 820 }}>
         Reports are cumulative from January, so compare states on the same period. A budget on track would be ~25% used after Q1, ~50% after Q2 and
         ~75% after Q3. “Wage bill ÷ FAAC” above 100% means salaries alone cost more than the state received from the Federation Account.
-        {missing.length > 0 && <> No readable report found yet for: {missing.map((s) => s.name).join(", ")}.</>}
       </p>
+      {missing.length > 0 && (
+        <p className="small muted" style={{ maxWidth: 820 }}>
+          No report available yet: {missing.map((s) => s.name).join(", ")}.
+        </p>
+      )}
     </>
   );
 }

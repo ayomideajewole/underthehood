@@ -73,6 +73,8 @@ export type StateData = {
     tracked: boolean;
     reports: { period: string; source: string | null; notes: string[]; unreadable: boolean; rows: Record<string, BirRow> }[];
     latest: SpendingLatest | null;
+    /** What we found when a tracked state has no readable report. */
+    note: string | null;
   };
 };
 

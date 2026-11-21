@@ -8,7 +8,7 @@ import ShareBox from "@/components/ShareBox";
 import Sparkline from "@/components/Sparkline";
 import Tabs from "@/components/Tabs";
 import SpendingTab from "@/components/SpendingTab";
-import { getLgas, getMeta, getNational, getState, getStates, newsFor } from "@/lib/data";
+import { getLgas, getNational, getState, getStates, newsFor } from "@/lib/data";
 import { questionsFor } from "@/lib/questions";
 import { date, month, naira, num, pct, quarter, usd, ytdLabel } from "@/lib/format";
 
@@ -46,7 +46,6 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
   const m = s.metrics;
   const nat = getNational();
   const lgas = getLgas(id);
-  const qa = getMeta().qa.filter((q) => q.state === id);
   const all = getStates();
   const rank = (key: keyof typeof m) =>
     [...all].filter((x) => x.metrics[key] !== null).sort((a, b) => (b.metrics[key] as number) - (a.metrics[key] as number)).findIndex((x) => x.id === id) + 1;
@@ -252,14 +251,6 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
             ))}
           </ol>
           <ShareBox text={`${s.name} got ${naira(m.faac_12m)} from FAAC in 12 months and its councils got ${naira(m.lga_faac_12m)}. Where did it go?`} />
-          {qa.length > 0 && (
-            <div className="flag small" style={{ marginTop: 10 }}>
-              <strong>Data note:</strong>{" "}
-              {qa.map((q) => (
-                <span key={q.month}>{month(q.month)}: {q.message} </span>
-              ))}
-            </div>
-          )}
         </div>
       </section>
 

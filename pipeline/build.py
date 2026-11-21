@@ -185,11 +185,16 @@ def revenue_mix(months):
     return out
 
 
+BIR_NOTES = {}  # state -> what we found when its reports can't be read (from the sources list)
+
+
 def load_bir():
     """Parsed Budget Implementation Reports per state: one entry per (year, quarter)."""
     import csv
     with open(REF / "state_budget_sources.csv") as fh:
-        pilot = [r["state"] for r in csv.DictReader(fh)]
+        sources = list(csv.DictReader(fh))
+    pilot = [r["state"] for r in sources]
+    BIR_NOTES.update({r["state"]: r["note"] for r in sources if r.get("note")})
     out = {}
     for sid in pilot:
         folder = RAW / "bir" / sid
@@ -204,6 +209,12 @@ def load_bir():
             key = (r["year"], r["quarter"])
             # A re-upload (…-1.pdf) of the same quarter supersedes the earlier file.
             prev = by_period.get(key)
+            mirror = f.stem.startswith("openstates_")
+            if prev and not r.get("unreadable") and not prev.get("unreadable"):
+                if mirror and not prev["file"].startswith("openstates_"):
+                    continue  # the state's own copy of a quarter beats the OpenStates copy
+                if prev["file"].startswith("openstates_") and not mirror:
+                    prev = None
             if prev is None or prev.get("unreadable") or f.stem > prev["file"]:
                 by_period[key] = {**r, "file": f.stem, "source": manifest.get(f.name)}
         for v in by_period.values():
@@ -399,6 +410,7 @@ def build():
                 "reports": [{"period": r["period"], "source": r["source"], "notes": r.get("notes", []),
                              "unreadable": bool(r.get("unreadable")), "rows": r["rows"]} for r in bir_reports.get(sid, [])],
                 "latest": bir_metrics(bir_reports.get(sid, [])),
+                "note": BIR_NOTES.get(sid),
             },
         })
         for l in lgas:
@@ -455,7 +467,7 @@ def build():
              "url": "https://microdata.nigerianstat.gov.ng/index.php/catalog/170", "covers": "IGR per state by tax type, 2019 onward"},
             {"id": "npc", "name": "NPC population projections (2022) via OCHA HDX COD-PS",
              "url": "https://data.humdata.org/dataset/cod-ps-nga", "covers": "State population for per-capita figures"},
-            {"id": "bir", "name": "State Budget Implementation Reports (pilot states), from each state's own website",
+            {"id": "bir", "name": "State Budget Implementation Reports, from each state's own website or BudgIT's OpenStates archive of them",
              "url": "", "covers": "Quarterly actual personnel (wage bill), overhead and capital spending vs approved budget"},
             {"id": "grid3", "name": "GRID3 boundaries via geoBoundaries (CC BY 4.0)",
              "url": "https://www.geoboundaries.org/", "covers": "State and LGA boundaries for maps"},
@@ -471,7 +483,28 @@ def build():
     news_file = RAW / "news" / "news.json"
     (OUT / "news.json").write_text(news_file.read_text() if news_file.exists() else "[]")
     geo.build(REF, OUT, {sid: [l["name"] for l in json.loads((OUT / "lgas" / f"{sid}.json").read_text())["lgas"]] for sid, *_ in STATES})
+    write_data_notes(states_out, qa)
     print(f"months={len(months)} states={len(states_out)} lgas={len(lga_index)} qa_flags={len(qa)}")
+
+
+def write_data_notes(states_out, qa):
+    """Everything we noticed while reading the sources, for the team rather than the site: reports we
+    couldn't read, figures we had to derive, and documents that contradict themselves."""
+    lines = ["# Data notes", "", "Written by pipeline/build.py on every run. Not shown on the site.", ""]
+    for s in states_out:
+        sp, items = s["spending"], []
+        if sp["note"]:
+            items.append(sp["note"])
+        if sp["tracked"] and not sp["latest"] and not sp["note"]:
+            items.append("No readable Budget Implementation Report.")
+        for r in sp["reports"]:
+            src = f" ({r['source']})" if r["source"] else ""
+            for n in r["notes"]:
+                items.append(f"{r['period']}: {n}{src}")
+        items += [f"FAAC {q['month']}: {q['message']} ({q['source']})" for q in qa if q["state"] == s["id"]]
+        if items:
+            lines += [f"## {s['name']}", ""] + [f"- {i}" for i in items] + [""]
+    (ROOT / "data" / "data_notes.md").write_text("\n".join(lines))
 
 
 if __name__ == "__main__":

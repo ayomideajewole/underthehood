@@ -17,17 +17,20 @@ export default function SpendingTab({ s }: { s: StateData }) {
   if (!sp.tracked)
     return (
       <p className="muted">
-        {s.name} isn’t in the spending pilot yet. We read quarterly Budget Implementation Reports for a first group of states
-        and are adding more; if {s.name} publishes its reports, it can be added in one line.
+        We read the quarterly Budget Implementation Reports of the 36 state governments. The FCT Administration’s spending isn’t
+        covered yet.
       </p>
     );
   const L = sp.latest;
   if (!L)
-    return <p className="muted">We couldn’t find a readable Budget Implementation Report for {s.name} on its official website.</p>;
+    return (
+      <p className="muted">
+        {s.name} hasn’t published a Budget Implementation Report we can show yet.
+      </p>
+    );
   const readable = sp.reports.filter((r) => !r.unreadable);
   const latest = readable[readable.length - 1];
   const sameYear = readable.filter((r) => r.period.slice(0, 4) === L.period.slice(0, 4));
-  const images = sp.reports.filter((r) => r.unreadable);
   const endMonth = ["March", "June", "September", "December"][L.months / 3 - 1];
   return (
     <>
@@ -58,13 +61,7 @@ export default function SpendingTab({ s }: { s: StateData }) {
           </table>
           <p className="small muted" style={{ marginTop: 6 }}>
             By the end of {endMonth}, a budget on track would be about {pct(L.months / 12)} used.{" "}
-            Source: {L.source ? `${s.name} ${L.period} Budget Implementation Report` : "state Budget Implementation Report"}.
-            {L.notes.length > 0 && <> Note: {L.notes.join("; ")}.</>}
-            {images.length > 0 && (
-              <> Also published but not machine-readable (table is an image): {images.map((r, i) => (
-                <span key={r.period}>{i > 0 && ", "}{r.period}</span>
-              ))}.</>
-            )}
+            Source: {s.name}’s Budget Implementation Report, {ytdLabel(L.period)}.
           </p>
         </div>
         {sameYear.length > 1 ? (

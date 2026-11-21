@@ -96,11 +96,13 @@ def _read_rows(text):
 
 
 def _implausible(r):
-    # A label overprinting the first number leaves a fragment like 175,406.00 as the "budget".
+    # A label overprinting the first number leaves a fragment like 175,406.00 as the "budget";
+    # letter-spaced tables can drop leading digits (Abia: 3.9bn "budget", 41.6bn spent).
+    # Spending four times a line's budget does not happen in these reports.
     if r["approved"] is None:
         return True
     ref = max(r["revised"] or 0, r["ytd"], r["quarter"])
-    return ref > 0 and r["approved"] < ref * 0.05
+    return ref > 0 and r["approved"] < ref * 0.25
 
 
 def _repair(rows, has_revised, page):
@@ -143,7 +145,7 @@ def parse_pdf(path):
         for i, page in enumerate(pdf.pages[:40]):
             text = page.extract_text() or ""
             # The summary table's page (not the list of tables, which has dot leaders).
-            if not re.search(r"Budget Implementation Summary", text, re.I) or re.search(r"\.{8,}", text):
+            if not re.search(r"Budget\s*Implementation\s*Summary", text, re.I) or re.search(r"\.{8,}", text):
                 continue
             rows, has_revised = _read_rows(text)
             if "personnel" not in rows:

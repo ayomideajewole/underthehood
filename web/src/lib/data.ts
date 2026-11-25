@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { month, span } from "./format";
+import { groupStories } from "./news";
 import type { Lga, Meta, National, NewsItem, StateData } from "./types";
 
 const DATA = path.join(process.cwd(), "public", "data");
@@ -33,8 +34,8 @@ export const faacWindow = () => {
 };
 export const getNews = () => read<NewsItem[]>("news.json", []);
 
-export function newsFor(state: string, lga?: string, limit = 12) {
-  return getNews()
-    .filter((n) => n.states.includes(state) && (!lga || n.lgas.some((l) => l.state === state && l.id === lga)))
-    .slice(0, limit);
+/** Latest stories, each outlet's report of the same story grouped under one headline. */
+export function newsFor(state?: string, lga?: string, limit = 12) {
+  const items = state ? getNews().filter((n) => n.states.includes(state) && (!lga || n.lgas.some((l) => l.state === state && l.id === lga))) : getNews();
+  return groupStories(items).slice(0, limit);
 }

@@ -264,7 +264,7 @@ export default async function StatePage({ params }: { params: Promise<{ id: stri
             { id: "own-revenue", label: "Own revenue", content: revenueTab },
             { id: "spending", label: sp ? "Spending & wage bill" : "Spending", content: <SpendingTab s={s} /> },
             { id: "debt", label: "Debt", content: debtTab },
-            { id: "news", label: `News (${news.length})`, content: <NewsList items={news} /> },
+            { id: "news", label: `News (${news.length})`, content: <NewsList stories={news} /> },
           ]}
         />
         <p className="small muted" style={{ marginTop: 10 }}>

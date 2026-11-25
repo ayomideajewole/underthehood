@@ -102,7 +102,7 @@ export default async function LgaPage({ params }: { params: Promise<{ id: string
         </div>
         <div className="card">
           <h2>News mentioning {l.name}</h2>
-          <NewsList items={newsFor(id, lga)} />
+          <NewsList stories={newsFor(id, lga)} />
           <p className="small muted" style={{ marginTop: 12 }}>
             Councils in {s.name}:{" "}
             {sorted.slice(0, 8).filter((x) => x.id !== lga).map((x, i) => (

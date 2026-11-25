@@ -5,7 +5,7 @@ import MapExplorer, { type ExplorerRow } from "@/components/MapExplorer";
 import NewsList from "@/components/NewsList";
 import Tabs from "@/components/Tabs";
 import { OffTheTop, RevenueSources } from "@/components/RevenueMix";
-import { faacWindow, getLgas, getNational, getNews, getStates } from "@/lib/data";
+import { faacWindow, getLgas, getNational, getStates, newsFor } from "@/lib/data";
 import { month, naira, pct, quarter } from "@/lib/format";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -49,6 +49,7 @@ export default function Home() {
         <div className="eyebrow">Federation Account · {month(nat.last12[0])} – {month(nat.last12[nat.last12.length - 1])}</div>
         <p className="headline">
 <span className="hl">{naira(st + lg)}</span> went to states and local governments between {w.from} and {w.to}. Tap your state to see where it went.
+          {" "}<Link href="/guide/" className="hero-guide">New here? How the money works →</Link>
         </p>
         <div className="split" style={{ margin: "4px 0 2px", height: 8 }} role="img" aria-label={`Federal ${pct(fg / total)}, states ${pct(st / total)}, local governments ${pct(lg / total)}`}>
           <div style={{ width: `${(fg / total) * 100}%`, background: "var(--series-1)" }} />
@@ -100,7 +101,7 @@ export default function Home() {
               label: "Latest news",
               content: (
                 <>
-                  <NewsList items={getNews().slice(0, 8)} showStates />
+                  <NewsList stories={newsFor(undefined, undefined, 8)} showStates />
                 </>
               ),
             },

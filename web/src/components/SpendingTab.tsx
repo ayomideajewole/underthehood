@@ -85,7 +85,8 @@ export default function SpendingTab({ s }: { s: StateData }) {
             cols={["Budget this year", "Spent so far", "% used"]} />
           <p className="small muted" style={{ marginTop: 0 }}>
             By the end of {endMonth}, a state on track would have received and spent about {pct(L.months / 12)} of its yearly figures.{" "}
-            Source: {s.name}’s Budget Implementation Report, {ytdLabel(L.period)}.
+            Source: {s.name}’s Budget Implementation Report, {ytdLabel(L.period)}.{" "}
+            <a href="/guide/#spending">What these terms mean</a>
           </p>
         </div>
         {sameYear.length > 1 ? (
